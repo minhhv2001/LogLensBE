@@ -1,0 +1,27 @@
+### Thông tin project
+GET http://localhost:8080/api/v1/info
+Accept: application/json
+
+### Kiểm tra server
+GET http://localhost:8080/actuator/health
+Accept: application/json
+
+### Thông tin Actuator
+GET http://localhost:8080/actuator/info
+Accept: application/json
+
+### API mẫu
+POST http://localhost:8080/api/v1/echo
+Content-Type: application/json
+
+{
+  "message": "Xin chào LogLensBE"
+}
+
+### Thử đầu vào không hợp lệ: trả HTTP 400
+POST http://localhost:8080/api/v1/echo
+Content-Type: application/json
+
+{
+  "message": "   "
+}

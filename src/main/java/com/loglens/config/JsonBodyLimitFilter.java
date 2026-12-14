@@ -1,5 +1,7 @@
 package com.loglens.config;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loglens.exception.ApiError;
 import java.io.BufferedReader;
@@ -26,6 +28,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /** Bound JSON bytes before Jackson reads either Content-Length or chunked bodies. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
+@Log4j2
 public class JsonBodyLimitFilter extends OncePerRequestFilter {
     private final int maximum;
     private final ObjectMapper mapper;
@@ -66,6 +69,7 @@ public class JsonBodyLimitFilter extends OncePerRequestFilter {
         }, response);
     }
     private void reject(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.warn("API_PAYLOAD_TOO_LARGE maximumBytes={}",maximum);
         response.setStatus(413); response.setContentType("application/json"); response.setCharacterEncoding("UTF-8");
         mapper.writeValue(response.getOutputStream(), new ApiError(413, "Payload Too Large", "JSON vượt giới hạn dung lượng; log chưa được nhận, không bị cắt bớt",
                 request.getRequestURI(), Collections.<String,String>emptyMap(), "PAYLOAD_TOO_LARGE"));

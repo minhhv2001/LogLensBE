@@ -1,31 +1,39 @@
 package com.loglens.worker;
 
+import lombok.extern.log4j.Log4j2;
+
+
 import com.loglens.integration.*;
 import com.loglens.service.NotificationDeliveryService;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@Log4j2
 public class NotificationWorker {
-    private static final Logger LOG=LoggerFactory.getLogger(NotificationWorker.class);
     private final PushClient client;private final NotificationDeliveryService deliveries;private final AtomicBoolean running=new AtomicBoolean();
     public NotificationWorker(PushClient client,NotificationDeliveryService deliveries){this.client=client;this.deliveries=deliveries;}
     @Scheduled(fixedDelayString="${loglens.push.poll-delay-ms:1000}")
     public void processNext(){
         if(!client.isReady()||!running.compareAndSet(false,true))return;
-        NotificationDeliveryService.Delivery delivery=null;
+        NotificationDeliveryService.Delivery delivery=null;long started=System.nanoTime();
         try{
             Optional<NotificationDeliveryService.Delivery> next=deliveries.claimNext();if(!next.isPresent())return;delivery=next.get();
-            if(!delivery.eligible){deliveries.skipped(delivery);return;}
-            client.send(delivery.token,delivery.id,delivery.logId,delivery.recipientId);deliveries.sent(delivery);
+
+            if(!delivery.eligible){boolean saved=deliveries.skipped(delivery);log.warn("PUSH_SKIPPED notificationId={} attempt={} reason=DEVICE_OR_ACCOUNT_NOT_AVAILABLE saved={}",delivery.id,delivery.attempt,saved);return;}
+            log.info("PUSH_START notificationId={} attempt={}",delivery.id,delivery.attempt);
+            client.send(delivery.token,delivery.id,delivery.logId,delivery.recipientId);
+            boolean saved=deliveries.sent(delivery);
+            log.info("PUSH_FCM_ACCEPTED notificationId={} attempt={} durationMs={} stateSaved={}",delivery.id,delivery.attempt,(System.nanoTime()-started)/1000000,saved);
         }catch(RuntimeException failure){
-            if(delivery!=null){try{deliveries.failed(delivery,failure instanceof ProcessingFailure?(ProcessingFailure)failure:new ProcessingFailure("PUSH_INTERNAL_ERROR"));}
-                catch(RuntimeException storage){LOG.warn("Cannot update push {}; lease recovery will retry",delivery.id);}}
-            else LOG.warn("Notification queue unavailable; will retry on next tick");
+            ProcessingFailure provider=failure instanceof ProcessingFailure?(ProcessingFailure)failure:new ProcessingFailure("PUSH_INTERNAL_ERROR");
+            if(delivery!=null){
+                log.warn("PUSH_FAILED notificationId={} attempt={} code={} permanent={} retryAfterSeconds={} durationMs={}",delivery.id,delivery.attempt,provider.getMessage(),provider.isPermanent(),provider.getRetryAfterSeconds(),(System.nanoTime()-started)/1000000,failure);
+                try{if(!deliveries.failed(delivery,provider))log.warn("PUSH_FAILURE_LEASE_EXPIRED notificationId={}",delivery.id);}
+                catch(RuntimeException storage){log.error("PUSH_FAILURE_SAVE_UNAVAILABLE notificationId={}",delivery.id,storage);}
+            }else log.error("PUSH_QUEUE_UNAVAILABLE",failure);
         }finally{running.set(false);}
     }
 }

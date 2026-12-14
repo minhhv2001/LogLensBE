@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.loglens.dto.StatisticsResponse;
 import com.loglens.dto.StatisticsResponse.*;
 import com.loglens.exception.IngestException;
@@ -13,11 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
+@Log4j2
 public class StatisticsService {
     private final StatisticsDao dao;private final ZoneId zone;
     public StatisticsService(StatisticsDao dao,@Value("${loglens.dashboard.time-zone:Asia/Ho_Chi_Minh}")String zone){this.dao=dao;this.zone=ZoneId.of(zone);}
     @Transactional(readOnly=true,isolation=Isolation.SERIALIZABLE)
     public StatisticsResponse get(Integer selectedYear,String project,String environment,String exceptionType,String projectOrder){
+        log.info("LOAD_STATISTICS year={}",selectedYear);
         int year=selectedYear==null?Year.now(zone).getValue():selectedYear;
         if(year<1970||year>2100)throw IngestException.invalid("year phải từ 1970 đến 2100");
         String code=clean(project),type=clean(exceptionType),env=clean(environment),order=projectOrder==null?"DESC":projectOrder.trim().toUpperCase(Locale.ROOT);

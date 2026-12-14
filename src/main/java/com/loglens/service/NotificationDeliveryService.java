@@ -1,5 +1,8 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
+
 import com.loglens.config.ProcessingProperties;
 import com.loglens.integration.ProcessingFailure;
 import com.loglens.oracle.entity.*;
@@ -13,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Attempt and next-push timestamp provide a lease/fence using existing columns. */
 @Service
+@Log4j2
 public class NotificationDeliveryService {
     public static final class Delivery {
         public final Long id,logId,recipientId;public final int attempt;public final Instant lease;public final String token;
@@ -30,7 +34,7 @@ public class NotificationDeliveryService {
         return tx.execute(status->{
             Instant now=AnalysisQueueService.now();
             for(LlNotification candidate:notifications.findPushClaimable(now,PageRequest.of(0,10))){
-                if(candidate.getCountPush()>=properties.getPush().getMaxAttempts()){notifications.retireExhaustedPush(candidate.getId(),now,properties.getPush().getMaxAttempts());continue;}
+                if(candidate.getCountPush()>=properties.getPush().getMaxAttempts()){if(notifications.retireExhaustedPush(candidate.getId(),now,properties.getPush().getMaxAttempts())==1)log.warn("PUSH_EXHAUSTED notificationId={} logId={} attempts={}",candidate.getId(),candidate.getIdLog(),candidate.getCountPush());continue;}
                 Instant expires=now.plusSeconds(properties.getPush().getLeaseSeconds());
                 if(notifications.claimPush(candidate.getId(),now,expires,properties.getPush().getMaxAttempts())!=1)continue;
                 LlNotification notification=notifications.findById(candidate.getId()).orElseThrow(()->new IllegalStateException("CLAIMED_NOTIFICATION_MISSING"));

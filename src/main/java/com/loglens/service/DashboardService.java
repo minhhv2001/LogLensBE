@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.loglens.dto.DashboardResponse;
 import com.loglens.dto.DashboardResponse.*;
 import com.loglens.dto.DashboardSummary;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Log4j2
 public class DashboardService {
     private static final long HOUR=3600000L,DAY=24*HOUR,MAX_TO=253402300799999L;
     private final LlErrorLogDao summaries;private final DashboardDao charts;private final LlProjectRepository projects;
@@ -33,6 +36,7 @@ public class DashboardService {
     /** Oracle SERIALIZABLE gives all selects one transaction snapshot while ingestion/AI continue writing. */
     @Transactional(readOnly=true,isolation=Isolation.SERIALIZABLE)
     public DashboardResponse get(String project,String environment,Long from,Long to){
+        log.info("LOAD_DASHBOARD from={} to={}",from,to);
         long end=to==null?clock.millis():to;long start=from==null?Math.max(0,end-DAY):from;
         if(start<0||end<0||start>MAX_TO||end>MAX_TO||start>end||end-start>366*DAY)
             throw IngestException.invalid("Khoảng thời gian tổng quan không hợp lệ; tối đa 366 ngày, dùng epoch milliseconds");

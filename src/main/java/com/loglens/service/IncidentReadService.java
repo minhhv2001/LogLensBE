@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.fasterxml.jackson.databind.node.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.loglens.exception.IngestException;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Cursor pages contain small previews; the full CLOB is only loaded by the detail endpoint. */
 @Service
 @Transactional(readOnly=true)
+@Log4j2
 public class IncidentReadService {
     private final EntityManager entityManager;private final ObjectMapper mapper;
     public IncidentReadService(EntityManager entityManager,ObjectMapper mapper){this.entityManager=entityManager;this.mapper=mapper;}
@@ -30,6 +33,7 @@ public class IncidentReadService {
         return list(limit,cursor,project,environment,from,to,analyzedOnly,status,severity,q,function,source,null);
     }
     public ObjectNode list(int limit,String cursor,String project,String environment,Long from,Long to,boolean analyzedOnly,String status,String severity,String q,String function,String source,String exceptionType){
+        log.info("LOAD_INCIDENTS limit={} from={} to={}",limit,from,to);
         if(limit<1||limit>100)throw IngestException.invalid("limit phải từ 1 đến 100");
         Long before=null;if(cursor!=null&&!cursor.isEmpty()){try{before=Long.valueOf(cursor);if(before<=0)throw new NumberFormatException();}catch(NumberFormatException invalid){throw IngestException.invalid("cursor không hợp lệ");}}
         if(from!=null&&to!=null&&from>to)throw IngestException.invalid("from phải nhỏ hơn hoặc bằng to");
@@ -75,6 +79,7 @@ public class IncidentReadService {
         if(rows.size()>limit)response.put("nextCursor",String.valueOf(rows.get(size-1)[0]));else response.putNull("nextCursor");return response;
     }
     public ObjectNode detail(Long id){
+        log.info("LOAD_INCIDENT_DETAIL logId={}",id);
         List<Object[]> rows=entityManager.createQuery("select e,a,p,d,j"+JOINS+" where e.id=:id",Object[].class).setParameter("id",id).setMaxResults(1).getResultList();
         if(rows.isEmpty())throw new IngestException(HttpStatus.NOT_FOUND,"INCIDENT_NOT_FOUND","Không tìm thấy lỗi");
         Object[] row=rows.get(0);LlErrorLog e=(LlErrorLog)row[0];LlAiAnalysis a=(LlAiAnalysis)row[1];LlProject p=(LlProject)row[2];LlDeveloper d=(LlDeveloper)row[3];

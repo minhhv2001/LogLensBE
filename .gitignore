@@ -26,3 +26,6 @@ config/*-local.properties
 
 # Private connection file; deliberately excluded from JAR resources too
 /src/main/resources/application.properties
+
+# Runtime rolling logs and compressed archives
+logs/

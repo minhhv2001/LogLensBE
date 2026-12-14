@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.loglens.exception.IngestException;
 import com.loglens.oracle.entity.LlDeveloper;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@Log4j2
 public class DeveloperAuthService {
     private final LlDeveloperRepository developers;private final DeveloperAuthorizer auth;private final AuthEmailSender email;
     private final AuthRateLimiter rates;private final TransactionTemplate tx;private final BCryptPasswordEncoder passwords=new BCryptPasswordEncoder(12);
@@ -26,6 +29,7 @@ public class DeveloperAuthService {
     }
     @Transactional
     public ObjectNode login(String username,String password,String remote,String device){
+        log.info("AUTH_LOGIN_START");
         auth.configured();String name=username.trim().toLowerCase(Locale.ROOT);
         rates.check("login-ip:"+remote,30,900);rates.check("login-user:"+name,10,900);
         LlDeveloper found=developers.findByUsername(name).orElse(null);
@@ -36,12 +40,14 @@ public class DeveloperAuthService {
         developer.setLoginDate(Instant.now());developers.save(developer);return auth.issue(developer,device);
     }
     public void sendCode(DeveloperAuthorizer.Session session,String purpose){
+        log.info("AUTH_SEND_OTP developerId={} purpose={}",session.developer.getId(),purpose);
         auth.configured();email.configured();rates.check("otp-send:"+session.developer.getId(),6,3600);
         final String code=String.format(Locale.ROOT,"%06d",random.nextInt(1000000));
         String address=tx.execute(status->{LlDeveloper d=fresh(session);prepare(d,purpose,code);return d.getEmail();});
         try{email.send(address,purpose,code);}catch(RuntimeException failed){throw new IngestException(HttpStatus.SERVICE_UNAVAILABLE,"EMAIL_SEND_FAILED","Chưa gửi được mã email. Vui lòng thử lại sau.");}
     }
     public void forgot(String address,String remote){
+        log.info("AUTH_FORGOT_PASSWORD_START");
         auth.configured();email.configured();String normalized=address.trim().toLowerCase(Locale.ROOT);
         rates.check("forgot-ip:"+remote,20,3600);rates.check("forgot-email:"+normalized,5,3600);
         final String code=String.format(Locale.ROOT,"%06d",random.nextInt(1000000));
@@ -53,11 +59,12 @@ public class DeveloperAuthService {
             prepare(d,"RESET_PASSWORD",code);return d.getEmail();
         });
         if(target!=null)try{email.send(target,"RESET_PASSWORD",code);}catch(RuntimeException failed){
-            org.slf4j.LoggerFactory.getLogger(DeveloperAuthService.class).warn("Password reset email could not be delivered; check SMTP configuration");
+            log.warn("Password reset email could not be delivered; check SMTP configuration");
         }
     }
     @Transactional(noRollbackFor=IngestException.class)
     public ObjectNode changePassword(DeveloperAuthorizer.Session session,String current,String next,String code){
+        log.info("AUTH_CHANGE_PASSWORD developerId={}",session.developer.getId());
         validatePassword(next);rates.check("password-change:"+session.developer.getId(),10,900);LlDeveloper d=fresh(session);
         if(!matches(current,d.getPasswordHash()))throw IngestException.invalid("Mật khẩu hiện tại không đúng");
         verifyOtp(d,"CHANGE_PASSWORD",code);
@@ -66,6 +73,7 @@ public class DeveloperAuthService {
     }
     @Transactional(noRollbackFor=IngestException.class)
     public void resetPassword(String address,String next,String code,String remote){
+        log.info("AUTH_RESET_PASSWORD_START");
         auth.configured();validatePassword(next);String normalized=address.trim().toLowerCase(Locale.ROOT);
         rates.check("reset-ip:"+remote,20,900);rates.check("reset-email:"+normalized,10,900);
         List<LlDeveloper> found=developers.findByEmailIgnoreCaseAndStatus(normalized,1);if(found.size()!=1)throw invalidOtp();
@@ -75,12 +83,16 @@ public class DeveloperAuthService {
     }
     @Transactional(noRollbackFor=IngestException.class)
     public ObjectNode verifyEmail(DeveloperAuthorizer.Session session,String code){
+        log.info("AUTH_VERIFY_EMAIL developerId={}",session.developer.getId());
         LlDeveloper d=fresh(session);verifyOtp(d,"VERIFY_EMAIL",code);d.setEmailVerifiedDate(Instant.now());clearOtp(d);revoke(d);developers.save(d);return auth.issue(d,session.deviceId);
     }
     @Transactional
-    public void logout(DeveloperAuthorizer.Session session){LlDeveloper d=fresh(session);if(session.deviceId.equals(d.getDeviceId())){d.setDeviceId(null);d.setFcmToken(null);d.setFcmTokenHash(null);d.setDeviceDate(Instant.now());}revoke(d);developers.save(d);}
+    public void logout(DeveloperAuthorizer.Session session){
+        log.info("AUTH_LOGOUT developerId={}",session.developer.getId());
+        LlDeveloper d=fresh(session);if(session.deviceId.equals(d.getDeviceId())){d.setDeviceId(null);d.setFcmToken(null);d.setFcmTokenHash(null);d.setDeviceDate(Instant.now());}revoke(d);developers.save(d);}
     @Transactional
     public LlDeveloper create(DeveloperAuthorizer.Session session,String username,String name,String code,String address){
+        log.info("AUTH_CREATE_DEVELOPER actorId={}",session.developer.getId());
         LlDeveloper admin=fresh(session);if(!"ADMIN".equals(admin.getUserRole()))throw new IngestException(HttpStatus.FORBIDDEN,"ADMIN_REQUIRED","Chỉ quản trị viên được cấp tài khoản Dev");
         String user=username.trim().toLowerCase(Locale.ROOT),mail=address.trim().toLowerCase(Locale.ROOT);
         if(developers.findByUsername(user).isPresent()||developers.findByCodeDeveloper(code.trim()).isPresent()||developers.existsByEmailIgnoreCase(mail))

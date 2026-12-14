@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.*;
 import com.loglens.exception.IngestException;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
+@Log4j2
 public class NotificationInboxService {
     private final EntityManager em;private final ObjectMapper mapper;private final LlDeveloperRepository developers;
     private static final String BASE=" from LlNotification n join LlErrorLog e on e.id=n.idLog left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id";
@@ -21,10 +24,12 @@ public class NotificationInboxService {
     public NotificationInboxService(EntityManager em,ObjectMapper mapper,LlDeveloperRepository developers){this.em=em;this.mapper=mapper;this.developers=developers;}
     @Transactional(readOnly=true,isolation=Isolation.SERIALIZABLE)
     public ObjectNode list(LlDeveloper developer,int limit,String cursor,Boolean read,String project,String environment){
+        log.info("LIST_NOTIFICATIONS developerId={} limit={}",developer.getId(),limit);
         return page(developer,limit,cursor,read,project,environment,null);
     }
     @Transactional(readOnly=true,isolation=Isolation.SERIALIZABLE)
     public ObjectNode changes(LlDeveloper developer,int limit,Long after){
+        log.info("NOTIFICATION_CHANGES developerId={} afterId={} limit={}",developer.getId(),after,limit);
         if(after==null||after<0)throw IngestException.invalid("afterId phải từ 0 trở lên");
         return page(developer,limit,null,null,null,null,after);
     }
@@ -56,6 +61,7 @@ public class NotificationInboxService {
     }
     @Transactional
     public ObjectNode read(LlDeveloper developer,Long id){
+        log.info("MARK_NOTIFICATION_READ developerId={} notificationId={}",developer.getId(),id);
         if(id==null||id<=0)throw IngestException.invalid("ID thông báo không hợp lệ");
         lockDeveloper(developer);
         Long own=em.createQuery("select count(n.id)"+BASE+OWN+" and n.id=:id",Long.class).setParameter("developer",developer.getId()).setParameter("id",id).getSingleResult();
@@ -65,11 +71,13 @@ public class NotificationInboxService {
     }
     @Transactional
     public ObjectNode readIncident(LlDeveloper developer,Long incidentId){
+        log.info("MARK_INCIDENT_NOTIFICATIONS_READ developerId={} logId={}",developer.getId(),incidentId);
         if(incidentId==null||incidentId<=0)throw IngestException.invalid("ID lỗi không hợp lệ");
         lockDeveloper(developer);markRead(developer," and n.ID_LOG=:target",incidentId);return metadata(developer);
     }
     @Transactional
     public ObjectNode readAll(LlDeveloper developer,Long upToId){
+        log.info("MARK_ALL_NOTIFICATIONS_READ developerId={} upToId={}",developer.getId(),upToId);
         if(upToId==null||upToId<=0)throw IngestException.invalid("upToId phải là ID mới nhất từ danh sách thông báo");
         lockDeveloper(developer);int updated=markRead(developer," and n.ID<=:target",upToId);
         ObjectNode result=metadata(developer);result.put("updated",updated);return result;

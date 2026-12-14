@@ -1,5 +1,7 @@
 package com.loglens.controller;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.loglens.dto.ErrorIngestRequest;
 import com.loglens.dto.ErrorIngestResponse;
 import com.loglens.service.ErrorIngestService;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @org.springframework.web.bind.annotation.RequestMapping({"", "/v1"})
+@Log4j2
 public class ErrorIngestController {
     private final ErrorIngestService service;
     private final IngestAuthorizer authorizer;
@@ -23,6 +26,7 @@ public class ErrorIngestController {
     }
     @PostMapping(value = "/logs", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ErrorIngestResponse> receive(@Valid @RequestBody ErrorIngestRequest message, HttpServletRequest request) {
+        log.info("API_RECEIVE_EXCEPTION stackLength={}",message.getStackTrace().length());
         authorizer.check(request);
         ErrorIngestResponse result = service.accept(message);
         return ResponseEntity.status(result.isDuplicate() ? HttpStatus.OK : HttpStatus.ACCEPTED).body(result);

@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.loglens.exception.IngestException;
 import com.loglens.oracle.entity.LlErrorLog;
 import com.loglens.oracle.repository.LlErrorLogRepository;
@@ -11,11 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Log4j2
 public class IncidentWriteService {
     private final LlErrorLogRepository errors;
     public IncidentWriteService(LlErrorLogRepository errors){this.errors=errors;}
     @Transactional
     public void status(DeveloperAuthorizer.Session session,Long id,String requested){
+        log.info("CHANGE_INCIDENT_STATUS logId={} developerId={}",id,session.developer.getId());
         LlErrorLog error=locked(id);int next=parse(requested),current=error.getStatus();boolean assigned=session.developer.getId().equals(error.getIdAssignedDeveloper());
         boolean admin="ADMIN".equals(session.developer.getUserRole());
         if(next==LlErrorLog.STATUS_IN_PROGRESS){
@@ -36,6 +40,7 @@ public class IncidentWriteService {
     }
     @Transactional
     public void note(DeveloperAuthorizer.Session session,Long id,String text,String previous){
+        log.info("SAVE_INCIDENT_NOTE logId={} developerId={} noteLength={}",id,session.developer.getId(),text.length());
         LlErrorLog error=locked(id);
         if(!session.developer.getId().equals(error.getIdAssignedDeveloper())&&!"ADMIN".equals(session.developer.getUserRole()))throw forbidden();
         String normalized=LogRedactor.redact(text.trim()),current=error.getNoteResolution()==null?"":error.getNoteResolution();

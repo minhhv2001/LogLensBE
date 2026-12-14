@@ -99,3 +99,13 @@ loglens.ingest.burst=40
 # Per-process AI request caps (including failed attempts); jobs stay pending when exhausted.
 loglens.analysis.max-requests-per-minute=3
 loglens.analysis.max-requests-per-day=100
+logging.level.com.zaxxer.hikari=WARN
+logging.level.com.zaxxer.hikari.HikariConfig=WARN
+logging.level.org.hibernate.SQL=OFF
+logging.level.org.hibernate.type.descriptor.sql.BasicBinder=OFF
+logging.level.org.hibernate.engine.jdbc.spi.SqlExceptionHelper=OFF
+logging.level.org.springframework.web=INFO
+logging.level.org.springframework.mail=INFO
+logging.level.com.sun.mail=WARN
+spring.mail.properties.mail.debug=false
+logging.file.name=logs/loglens.log

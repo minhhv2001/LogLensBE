@@ -55,3 +55,7 @@ GET/statistics:year1970–2100,project,environment,exceptionType,projectOrderASC
 ## Kiểm tra đã thực hiện
 
 Đã biên dịch Java backend và Android, không khởi động Spring/Oracle hoặc chạy bộ test DB. GPG biên dịch riêng và phép thử exceptiongiả/HTTPloopbackstub đã qua root/frame/owner/time/redaction/retry/coalescing/causecycle. Chưa xác nhận end-to-end trên Oracle/Firebase/SMTP thật. Không pushGit.
+
+
+
+Logging server dùng Lombok `@Log4j2` trực tiếp trong controller/service/worker. Có log cho các API, kết quả xử lý, AI, FCM, SMTP và ngoại lệ; không ghi body, mật khẩu, OTP, JWT hoặc token FCM. Log ra console và `logs/loglens.log`; chỉnh bằng `logging.level.*` và `logging.file.name` trong application.properties. Reload Maven rồi restart backend để áp dụng.

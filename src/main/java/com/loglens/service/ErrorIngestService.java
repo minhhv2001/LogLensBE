@@ -1,5 +1,8 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
+
 import com.loglens.dto.*;
 import com.loglens.exception.IngestException;
 import com.loglens.oracle.entity.*;
@@ -16,6 +19,7 @@ import org.springframework.transaction.*;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@Log4j2
 public class ErrorIngestService {
     private final LlProjectRepository projects;private final LlErrorLogRepository errors;private final LlAnalysisJobRepository jobs;
     private final ErrorPayloadNormalizer normalizer;private final TransactionTemplate transaction;
@@ -32,11 +36,14 @@ public class ErrorIngestService {
         this.projects=projects;this.errors=errors;this.jobs=jobs;this.normalizer=normalizer;transaction=new TransactionTemplate(manager);transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
     public ErrorIngestResponse accept(ErrorIngestRequest request){
+        log.info("RECEIVE_LOG_START");
         flood.acquire(request.getProject().trim().toUpperCase(Locale.ROOT),maxPerSecond,burst);
         ErrorPayloadNormalizer.Normalized input=normalizer.normalize(request);
         String fingerprint=ErrorFingerprint.of(input.project,input.log);
         String period=YearMonth.from(input.log.getOccurredDate().atZone(ZoneId.of(timeZone))).toString();
-        return transaction.execute(status->acceptLocked(input,fingerprint,period));
+        ErrorIngestResponse result=transaction.execute(status->acceptLocked(input,fingerprint,period));
+        log.info("LOG_ACCEPTED logId={} jobId={} project={} environment={} duplicate={} aggregated={} occurrences={}",result.getLogId(),result.getAnalysisJobId(),result.getProject(),result.getEnvironment(),result.isDuplicate(),result.isAggregated(),result.getOccurrences());
+        return result;
     }
     private ErrorIngestResponse acceptLocked(ErrorPayloadNormalizer.Normalized input,String fingerprint,String period){
         // All app instances lock the same project row; simultaneous first events cannot create two groups or count retries twice.

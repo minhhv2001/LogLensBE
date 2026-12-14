@@ -1,5 +1,7 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
 import com.loglens.exception.IngestException;
 import com.loglens.oracle.entity.LlDeveloper;
 import com.loglens.oracle.repository.LlDeveloperRepository;
@@ -12,11 +14,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Log4j2
 public class DeviceRegistrationService {
     private final LlDeveloperRepository developers;private final EntityManager em;
     public DeviceRegistrationService(LlDeveloperRepository developers,EntityManager em){this.developers=developers;this.em=em;}
     @Transactional
     public void register(DeveloperAuthorizer.Session session,String installation,String token){
+        log.info("REGISTER_FCM_DEVICE developerId={}",session.developer.getId());
         if(!session.deviceId.equals(installation))throw IngestException.invalid("installationId không khớp thiết bị đăng nhập");
         String hash=hash(token);Set<Long> ids=new TreeSet<>();ids.add(session.developer.getId());
         developers.findByDeviceId(installation).ifPresent(d->ids.add(d.getId()));developers.findByFcmTokenHash(hash).ifPresent(d->ids.add(d.getId()));
@@ -31,6 +35,7 @@ public class DeviceRegistrationService {
     }
     @Transactional
     public void remove(DeveloperAuthorizer.Session session,String installation){
+        log.info("REMOVE_FCM_DEVICE developerId={}",session.developer.getId());
         if(!session.deviceId.equals(installation))throw IngestException.invalid("Chỉ được hủy thiết bị đang đăng nhập");
         LlDeveloper current=em.find(LlDeveloper.class,session.developer.getId(),LockModeType.PESSIMISTIC_WRITE);
         if(current!=null)em.refresh(current,LockModeType.PESSIMISTIC_WRITE);check(current,session);

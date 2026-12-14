@@ -1,5 +1,8 @@
 package com.loglens.service;
 
+import lombok.extern.log4j.Log4j2;
+
+
 import com.loglens.config.ProcessingProperties;
 import com.loglens.integration.AnalysisResult;
 import com.loglens.integration.ProcessingFailure;
@@ -18,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Short database transactions only. Provider HTTP calls happen after claim commits. */
 @Service
+@Log4j2
 public class AnalysisQueueService {
     public static final class Claim {
         public final Long jobId; public final String token; public final LlErrorLog log;
@@ -45,7 +49,7 @@ public class AnalysisQueueService {
                     Optional<LlAnalysisJob> locked=jobs.findByIdForUpdate(candidate.getId());
                     if(locked.isPresent()&&due(locked.get(),now)&&locked.get().getCountAttempt()>=locked.get().getMaxAttempt()){
                         LlAnalysisJob exhausted=locked.get();exhausted.setStatus(LlAnalysisJob.DEAD);exhausted.setFinishedDate(now);
-                        exhausted.setLastError("ANALYSIS_ATTEMPTS_EXHAUSTED");clearLease(exhausted);jobs.saveAndFlush(exhausted);
+                        exhausted.setLastError("ANALYSIS_ATTEMPTS_EXHAUSTED");clearLease(exhausted);jobs.saveAndFlush(exhausted);log.warn("ANALYSIS_EXHAUSTED jobId={} logId={} attempts={}",exhausted.getId(),exhausted.getIdLog(),exhausted.getCountAttempt());
                     }continue;
                 }
                 String token=UUID.randomUUID().toString();Instant expires=now.plusSeconds(properties.getAnalysis().getLeaseSeconds());
@@ -53,7 +57,7 @@ public class AnalysisQueueService {
                 LlAnalysisJob job=jobs.findById(candidate.getId()).orElseThrow(()->new IllegalStateException("CLAIMED_JOB_MISSING"));
                 Optional<LlErrorLog> log=errors.findById(job.getIdLog());
                 if(!log.isPresent()){
-                    job.setStatus(LlAnalysisJob.DEAD);job.setLastError("SOURCE_LOG_MISSING");job.setFinishedDate(now);clearLease(job);jobs.saveAndFlush(job);continue;
+                    job.setStatus(LlAnalysisJob.DEAD);job.setLastError("SOURCE_LOG_MISSING");job.setFinishedDate(now);clearLease(job);jobs.saveAndFlush(job);AnalysisQueueService.log.error("ANALYSIS_SOURCE_MISSING jobId={} logId={}",job.getId(),job.getIdLog());continue;
                 }
                 return Optional.of(new Claim(job.getId(),token,log.get(),analyses.existsByIdLog(job.getIdLog())));
             }

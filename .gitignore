@@ -6,7 +6,6 @@ target/
 .DS_Store
 
 .env.*
-!.env.example
 backups/
 data/
 secrets/

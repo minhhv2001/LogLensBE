@@ -11,10 +11,11 @@ Backend Maven / Java 8 / Spring Boot 2.7.18, 6 entity + 6 Spring Data JPA reposi
 
 ## Build và chạy
 
+Dùng JDK 8 (JAVA_HOME trỏ tới JDK 8 khi chạy terminal).
+
 ```powershell
-. .\tools\Use-Java8.ps1
 .\mvnw.cmd clean verify
-.\tools\Start-LogLensBE.ps1 -SkipBuild
+java -jar target/loglensbe-1.0.0.jar
 ```
 
 IntelliJ: mở pom.xml, chọn JDK 8, chạy com.loglens.LogLensApplication; working directory là thư mục repo.

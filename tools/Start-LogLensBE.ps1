@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $taskProject = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'Use-Java8.ps1')
 $taskEnvFile = Join-Path $taskProject '.env'
-$taskAllowed = @('SERVER_PORT','AI_MODE','OPENAI_MODEL','OPENAI_API_KEY','LOGLENS_INGEST_KEY','LOGLENS_DEV_KEY','FIREBASE_CREDENTIALS')
+$taskAllowed = @('SERVER_PORT','AI_MODE','OPENAI_MODEL','OPENAI_API_KEY','LOGLENS_INGEST_KEY','LOGLENS_DEV_KEY','FIREBASE_CREDENTIALS','ORACLE_JDBC_URL','ORACLE_USERNAME','ORACLE_PASSWORD')
 if (Test-Path -LiteralPath $taskEnvFile) {
     foreach ($taskLine in Get-Content -LiteralPath $taskEnvFile) {
         $taskLine = $taskLine.Trim()

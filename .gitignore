@@ -23,3 +23,6 @@ config/*-local.properties
 
 # Local IntelliJ environment credentials
 .run/*-local.run.xml
+
+# Private connection file; deliberately excluded from JAR resources too
+/src/main/resources/application.properties

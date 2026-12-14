@@ -14,9 +14,9 @@ logging.level.root=INFO
 logging.level.com.loglens=INFO
 
 # Oracle DB
-spring.datasource.url=${ORACLE_JDBC_URL}
-spring.datasource.username=${ORACLE_USERNAME}
-spring.datasource.password=${ORACLE_PASSWORD}
+spring.datasource.url=jdbc:oracle:thin:@HOST:1521:SID
+spring.datasource.username=YOUR_DB_USERNAME
+spring.datasource.password=YOUR_DB_PASSWORD
 spring.datasource.driver-class-name=oracle.jdbc.OracleDriver
 
 # JPA / Hibernate

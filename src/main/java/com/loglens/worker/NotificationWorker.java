@@ -40,7 +40,7 @@ public class NotificationWorker {
                 return;
             }
             log.info("PUSH_START notificationId={} attempt={}", delivery.id, delivery.attempt);
-            client.send(delivery.token, delivery.id, delivery.logId, delivery.recipientId);
+            client.send(delivery.token, delivery.id, delivery.logId, delivery.recipientId, deliveries.preview(delivery));
             boolean saved = deliveries.sent(delivery);
             log.info("PUSH_FCM_ACCEPTED notificationId={} attempt={} durationMs={} stateSaved={}", delivery.id, delivery.attempt, (System.nanoTime() - started) / 1000000, saved);
         } catch (RuntimeException failure) {

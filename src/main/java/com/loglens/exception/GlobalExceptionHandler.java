@@ -34,7 +34,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleIngest(IngestException exception, WebRequest request) {
         HttpStatus status = exception.getStatus(); record(exception, status, exception.getCode(), request);
         ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
-        if (status == HttpStatus.TOO_MANY_REQUESTS) response.header(HttpHeaders.RETRY_AFTER, "INGEST_RATE_LIMIT".equals(exception.getCode()) ? "2" : "60");
+        if (status == HttpStatus.TOO_MANY_REQUESTS) response.header(HttpHeaders.RETRY_AFTER, exception.getRetryAfterSeconds()>0 ? String.valueOf(exception.getRetryAfterSeconds()) : "INGEST_RATE_LIMIT".equals(exception.getCode()) ? "2" : "60");
         return response.body(new ApiError(status.value(), status.getReasonPhrase(), exception.getMessage(), getPath(request), Collections.<String, String>emptyMap(), exception.getCode()));
     }
     @ExceptionHandler({DataAccessException.class, TransactionException.class, PersistenceException.class})

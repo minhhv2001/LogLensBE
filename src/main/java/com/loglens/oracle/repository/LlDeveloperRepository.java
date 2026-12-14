@@ -13,6 +13,7 @@ public interface LlDeveloperRepository extends JpaRepository<LlDeveloper, Long> 
     Optional<LlDeveloper> lockById(@org.springframework.data.repository.query.Param("id")Long id);
     java.util.List<LlDeveloper> findByEmailIgnoreCaseAndStatus(String email,Integer status);
     boolean existsByEmailIgnoreCase(String email);
+    boolean existsByEmailIgnoreCaseAndIdNot(String email,Long id);
     Optional<LlDeveloper> findByUsername(String username);
     Optional<LlDeveloper> findByUsernameAndStatus(String username, Integer status);
     Optional<LlDeveloper> findByCodeDeveloper(String codeDeveloper);

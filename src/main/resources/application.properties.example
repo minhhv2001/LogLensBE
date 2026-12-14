@@ -63,7 +63,7 @@ loglens.analysis.max-output-tokens=8192
 # FCM credentials stay outside this repository/JAR. Every active account gets its own inbox row.
 loglens.push.enabled=false
 loglens.push.project-id=${FCM_PROJECT_ID:}
-loglens.push.service-account-file=${FCM_SERVICE_ACCOUNT_FILE:}
+loglens.push.service-account-file=${FCM_SERVICE_ACCOUNT_FILE:./secrets/firebase-service-account.json}
 loglens.push.poll-delay-ms=1000
 loglens.push.lease-seconds=180
 loglens.push.max-attempts=5
@@ -77,7 +77,7 @@ loglens.dashboard.time-zone=Asia/Ho_Chi_Minh
 
 # Developer login JWT; fill environment variables locally. No fixed Dev tokens.
 loglens.auth.jwt-secret=${LOGLENS_JWT_SECRET:}
-loglens.auth.token-seconds=3600
+loglens.auth.token-seconds=432000
 # SMTP for email verification, password change and forgotten-password OTP
 spring.mail.host=${SMTP_HOST:}
 spring.mail.port=${SMTP_PORT:587}

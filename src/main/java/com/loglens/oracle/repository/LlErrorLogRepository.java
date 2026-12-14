@@ -15,4 +15,6 @@ public interface LlErrorLogRepository extends JpaRepository<LlErrorLog, Long> {
     Optional<LlErrorLog> findByIdProjectAndCodeEvent(Long idProject, String codeEvent);
     Page<LlErrorLog> findByIdProject(Long idProject, Pageable pageable);
     Page<LlErrorLog> findByStatus(Integer status, Pageable pageable);
+    @org.springframework.data.jpa.repository.Query("select e.status,count(e.id) from LlErrorLog e where e.idAssignedDeveloper=:developerId and e.isSimulated=0 and e.status in (2,3) group by e.status")
+    java.util.List<Object[]> countWorkByAssignedDeveloper(@org.springframework.data.repository.query.Param("developerId")Long developerId);
 }

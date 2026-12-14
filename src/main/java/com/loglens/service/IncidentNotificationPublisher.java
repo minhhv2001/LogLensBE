@@ -33,9 +33,10 @@ public class IncidentNotificationPublisher {
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(LlErrorLog error, String project, LlAiAnalysis analysis, Instant now) {
         String key = "analysis:" + error.getId();
-        String title = "[" + project + " · " + error.getEnvironment() + "] " + (analysis == null ? "Đã nhận lỗi" : "Đã phân tích lỗi");
-        String preview = analysis == null ? "Chưa có phân tích AI. " + safe(error.getTypeRootException() == null ? error.getTypeException() : error.getTypeRootException()) + ": " + safe(error.getMessageException()) : analysis.getSummary();
-        if (preview.length() > 1000) preview = preview.substring(0, 1000) + "…";
+        String title = "Có lỗi " + project + " · " + error.getEnvironment();
+        String author = safe(error.getNameCodeAuthor()).replaceAll("\\s+", " ").trim();
+        if(author.codePointCount(0,author.length())>80)author=author.substring(0,author.offsetByCodePoints(0,79))+"…";
+        String preview = (author.isEmpty()?"Chưa xác định Dev":"Dev: "+author)+" · Nhấn để xem chi tiết";
         int page = 0, created = 0, updated = 0;
         Page<LlDeveloper> recipients;
         do {

@@ -23,7 +23,7 @@ public class NotificationInboxService {
     private final EntityManager em;
     private final ObjectMapper mapper;
     private final LlDeveloperRepository developers;
-    private static final String BASE = " from LlNotification n join LlErrorLog e on e.id=n.idLog left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id";
+    private static final String BASE = " from LlNotification n join LlErrorLog e on e.id=n.idLog left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id left join LlDeveloper author on author.id=e.idCodeAuthor";
     private static final String OWN = " where n.idDeveloper=:developer and e.isSimulated=0";
 
     public NotificationInboxService(EntityManager em, ObjectMapper mapper, LlDeveloperRepository developers) {
@@ -74,7 +74,7 @@ public class NotificationInboxService {
             where.append(" and e.environment=:environment");
             args.put("environment", env);
         }
-        TypedQuery<Object[]> query = em.createQuery("select n.id,n.idLog,n.title,substring(n.content,1,2000),n.createdDate,n.readDate,p.codeProject,e.environment,a.severity" + BASE + where + (after == null ? " order by n.id desc" : " order by n.id asc"), Object[].class);
+        TypedQuery<Object[]> query = em.createQuery("select n.id,n.idLog,n.title,substring(n.content,1,2000),n.createdDate,n.readDate,p.codeProject,e.environment,a.severity,coalesce(author.nameDeveloper,e.nameCodeAuthor)" + BASE + where + (after == null ? " order by n.id desc" : " order by n.id asc"), Object[].class);
         args.forEach(query::setParameter);
         List<Object[]> rows = query.setMaxResults(limit + 1).getResultList();
         ObjectNode response = metadata(developer);
@@ -93,6 +93,7 @@ public class NotificationInboxService {
             item.put("read", row[5] != null);
             if (row[5] == null) item.putNull("readAt");
             else item.put("readAt", ((Instant) row[5]).toEpochMilli());
+            item.put("codeAuthor", safe(row[9]));
             item.put("project", safe(row[6]));
             item.put("environment", safe(row[7]));
             item.put("severity", row[8] == null ? "UNKNOWN" : String.valueOf(row[8]));

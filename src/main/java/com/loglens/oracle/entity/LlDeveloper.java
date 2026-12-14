@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import javax.persistence.Column;
+import javax.persistence.Lob;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
@@ -55,6 +56,16 @@ public class LlDeveloper extends BaseEntity {
     /** Email của Dev */
     @Column(name = "EMAIL", length = 255)
     private String email;
+
+    /** Số điện thoại Dev */
+    @Column(name = "PHONE_NUMBER", length = 20)
+    private String phoneNumber;
+
+    /** Ảnh JPEG data URL; chỉ trả qua DTO hồ sơ, không serialize entity */
+    @JsonIgnore
+    @Lob
+    @Column(name = "AVATAR_IMAGE")
+    private String avatarImage;
 
     /** Quyền tài khoản: ADMIN - Quản trị; DEV - Lập trình viên */
     @Column(name = "USER_ROLE", nullable = false, length = 50)

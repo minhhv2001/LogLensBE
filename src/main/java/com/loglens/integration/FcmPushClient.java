@@ -39,7 +39,8 @@ public class FcmPushClient implements PushClient {
         catch(IOException|RuntimeException failure){throw new ProcessingFailure("FCM_CREDENTIALS_OR_OAUTH_UNAVAILABLE");}
     }
     @Override public void send(String deviceToken,Long notificationId,Long logId){send(deviceToken,notificationId,logId,null);}
-    @Override public void send(String deviceToken,Long notificationId,Long logId,Long recipientId){
+    @Override public void send(String deviceToken,Long notificationId,Long logId,Long recipientId){send(deviceToken,notificationId,logId,recipientId,Collections.emptyMap());}
+    @Override public void send(String deviceToken,Long notificationId,Long logId,Long recipientId,java.util.Map<String,String> preview){
         if(!isReady())throw new ProcessingFailure("FCM_NOT_CONFIGURED");
         ProcessingProperties.Push config=properties.getPush();
         if(!config.getProjectId().matches("[a-z][a-z0-9-]{1,99}")||config.getConnectTimeoutMs()<1||config.getReadTimeoutMs()<1
@@ -47,6 +48,12 @@ public class FcmPushClient implements PushClient {
             throw new ProcessingFailure("FCM_INVALID_CONFIGURATION");
         ObjectNode body=mapper.createObjectNode(),message=body.putObject("message");message.put("token",deviceToken);
         ObjectNode data=message.putObject("data");data.put("incidentId",String.valueOf(logId));data.put("eventId","analysis-notification:"+notificationId);data.put("type","incident.created");if(recipientId!=null)data.put("recipientId",String.valueOf(recipientId));
+        // Small display metadata only; no stack, AI result, request path or credentials in push.
+        if(preview!=null){
+            for(String field:new String[]{"project","environment","codeAuthor"}){
+                String value=preview.get(field);if(value!=null&&!value.isEmpty()&&value.length()<=160)data.put(field,value);
+            }
+        }
         message.putObject("android").put("priority","HIGH").put("ttl","3600s");
         // Data-only: Android creates the notification and the intent that opens this log ID.
         JsonHttpTransport.Response response=http.post(URI.create("https://fcm.googleapis.com/v1/projects/"+config.getProjectId()+"/messages:send"),

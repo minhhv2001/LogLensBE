@@ -26,15 +26,18 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class DeveloperAuthorizer {
+    private static final long MAX_SESSION_SECONDS = 5 * 24 * 60 * 60L;
     public static final class Session {
         public final LlDeveloper developer;
         public final long version;
         public final String deviceId;
+        public final Instant expiresAt;
 
-        Session(LlDeveloper developer, long version, String deviceId) {
+        Session(LlDeveloper developer, long version, String deviceId, Instant expiresAt) {
             this.developer = developer;
             this.version = version;
             this.deviceId = deviceId;
+            this.expiresAt = expiresAt;
         }
     }
 
@@ -47,11 +50,11 @@ public class DeveloperAuthorizer {
 
     public DeveloperAuthorizer(LlDeveloperRepository developers, ObjectMapper mapper,
                                @Value("${loglens.auth.jwt-secret:${LOGLENS_JWT_SECRET:}}") String configured,
-                               @Value("${loglens.auth.token-seconds:3600}") long ttl) {
+                               @Value("${loglens.auth.token-seconds:432000}") long ttl) {
         this.developers = developers;
         this.mapper = mapper;
         this.secret = configured.getBytes(StandardCharsets.UTF_8);
-        this.ttl = Math.max(300, Math.min(86400, ttl));
+        this.ttl = Math.max(300, Math.min(MAX_SESSION_SECONDS, ttl));
         if (secret.length == 0) {
             encoder = null;
             decoder = null;
@@ -85,6 +88,10 @@ public class DeveloperAuthorizer {
         if (header == null || !header.startsWith("Bearer ") || header.length() > 8192) throw unauthorized();
         try {
             Jwt jwt = decoder.decode(header.substring(7));
+            Instant deadline = jwt.getExpiresAt(), issued = jwt.getIssuedAt();
+            // Enforce the exact deadline even though the JWT library permits clock skew.
+            if (deadline == null || issued == null || !deadline.isAfter(Instant.now())
+                    || deadline.isAfter(issued.plusSeconds(MAX_SESSION_SECONDS))) throw unauthorized();
             if (jwt.getAudience() == null || !jwt.getAudience().contains("loglens-app") || !"dev".equals(jwt.getClaimAsString("scope")))
                 throw unauthorized();
             String device = DeviceIdentity.from(request);
@@ -95,7 +102,7 @@ public class DeveloperAuthorizer {
             LlDeveloper developer = developers.findById(id).orElseThrow(DeveloperAuthorizer::unauthorized);
             long value = ((Number) version).longValue();
             if (!Integer.valueOf(1).equals(developer.getStatus()) || value != version(developer)) throw unauthorized();
-            return new Session(developer, value, device);
+            return new Session(developer, value, device, deadline);
         } catch (JwtException | IllegalArgumentException invalid) {
             throw unauthorized();
         }
@@ -106,32 +113,37 @@ public class DeveloperAuthorizer {
     }
 
     public ObjectNode issue(LlDeveloper developer, String device) {
+        // Only password login starts a fresh five-day session.
+        return issue(developer, device, Instant.now().plusSeconds(ttl));
+    }
+
+    public ObjectNode issue(LlDeveloper developer, String device, Instant sessionDeadline) {
         configured();
         Instant now = Instant.now();
+        if (sessionDeadline == null || !sessionDeadline.isAfter(now)) throw unauthorized();
+        Instant expires = sessionDeadline.isAfter(now.plusSeconds(ttl)) ? now.plusSeconds(ttl) : sessionDeadline;
         JwtClaimsSet claims = JwtClaimsSet.builder().issuer("LogLensBE").subject(String.valueOf(developer.getId()))
-                .audience(Collections.singletonList("loglens-app")).issuedAt(now).expiresAt(now.plusSeconds(ttl)).id(UUID.randomUUID().toString())
+                .audience(Collections.singletonList("loglens-app")).issuedAt(now).expiresAt(expires).id(UUID.randomUUID().toString())
                 .claim("ver", version(developer)).claim("scope", "dev").claim("deviceId", device).build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
         ObjectNode response = mapper.createObjectNode();
         response.put("accessToken", token);
         response.put("tokenType", "Bearer");
-        response.put("expiresAt", now.plusSeconds(ttl).toEpochMilli());
+        response.put("expiresAt", expires.toEpochMilli());
         response.put("deviceId", device);
         response.set("developer", profile(developer));
         return response;
     }
 
-    public ObjectNode profile(LlDeveloper developer) {
-        ObjectNode result = mapper.createObjectNode();
-        result.put("id", String.valueOf(developer.getId()));
-        result.put("username", developer.getUsername());
-        result.put("name", developer.getNameDeveloper());
-        result.put("email", developer.getEmail());
-        result.put("role", developer.getUserRole());
-        result.put("emailVerified", developer.getEmailVerifiedDate() != null);
+    public ObjectNode profile(LlDeveloper developer){
+        ObjectNode result=mapper.createObjectNode();result.put("id",String.valueOf(developer.getId()));result.put("username",developer.getUsername());
+        result.put("name",developer.getNameDeveloper());result.put("email",developer.getEmail());result.put("role",developer.getUserRole());
+        result.put("code",developer.getCodeDeveloper());result.put("phoneNumber",developer.getPhoneNumber());result.put("avatarImage",developer.getAvatarImage());
+        result.put("status",developer.getStatus());result.put("emailVerified",developer.getEmailVerifiedDate()!=null);
+        if(developer.getCreatedDate()==null)result.putNull("createdAt");else result.put("createdAt",developer.getCreatedDate().toEpochMilli());
+        if(developer.getLoginDate()==null)result.putNull("lastLoginAt");else result.put("lastLoginAt",developer.getLoginDate().toEpochMilli());
         return result;
     }
-
     public String otpHash(String purpose, long id, String code) {
         configured();
         try {

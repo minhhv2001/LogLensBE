@@ -61,7 +61,7 @@ public class DeveloperAuthService {
         log.info("AUTH_SEND_OTP developerId={} purpose={}", session.developer.getId(), purpose);
         auth.configured();
         email.configured();
-        rates.check("otp-send:" + session.developer.getId(), 6, 3600);
+        rates.check("otp-send:" + session.developer.getId(), 60, 3600);
         final String code = String.format(Locale.ROOT, "%06d", random.nextInt(1000000));
         String address = tx.execute(status -> {
             LlDeveloper d = fresh(session);
@@ -80,8 +80,8 @@ public class DeveloperAuthService {
         auth.configured();
         email.configured();
         String normalized = address.trim().toLowerCase(Locale.ROOT);
-        rates.check("forgot-ip:" + remote, 20, 3600);
-        rates.check("forgot-email:" + normalized, 5, 3600);
+        rates.check("forgot-ip:" + remote, 120, 3600);
+        rates.check("forgot-email:" + normalized, 60, 3600);
         final String code = String.format(Locale.ROOT, "%06d", random.nextInt(1000000));
         String target = tx.execute(status -> {
             List<LlDeveloper> found = developers.findByEmailIgnoreCaseAndStatus(normalized, 1);
@@ -111,7 +111,7 @@ public class DeveloperAuthService {
         if (matches(next, d.getPasswordHash()))
             throw IngestException.invalid("Mật khẩu mới phải khác mật khẩu hiện tại");
         replacePassword(d, next);
-        return auth.issue(d, session.deviceId);
+        return auth.issue(d, session.deviceId, session.expiresAt);
     }
 
     @Transactional(noRollbackFor = IngestException.class)
@@ -141,7 +141,7 @@ public class DeveloperAuthService {
         clearOtp(d);
         revoke(d);
         developers.save(d);
-        return auth.issue(d, session.deviceId);
+        return auth.issue(d, session.deviceId, session.expiresAt);
     }
 
     @Transactional
@@ -191,8 +191,10 @@ public class DeveloperAuthService {
         if (address == null || !address.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
             throw IngestException.invalid("Tài khoản chưa có email hợp lệ. Liên hệ quản trị viên.");
         Instant now = Instant.now();
-        if (d.getOtpSentDate() != null && d.getOtpSentDate().plusSeconds(60).isAfter(now))
-            throw new IngestException(HttpStatus.TOO_MANY_REQUESTS, "OTP_COOLDOWN", "Vui lòng chờ 60 giây trước khi gửi lại mã");
+        if (d.getOtpSentDate() != null && d.getOtpSentDate().plusSeconds(60).isAfter(now)) {
+            int remaining=(int)Math.max(1,(java.time.Duration.between(now,d.getOtpSentDate().plusSeconds(60)).toMillis()+999)/1000);
+            throw new IngestException(HttpStatus.TOO_MANY_REQUESTS,"OTP_COOLDOWN","Vui lòng chờ "+remaining+" giây trước khi gửi lại mã",remaining);
+        }
         d.setOtpPurpose(purpose);
         d.setOtpHash(auth.otpHash(purpose, d.getId(), code));
         d.setOtpExpiredDate(now.plusSeconds(600));

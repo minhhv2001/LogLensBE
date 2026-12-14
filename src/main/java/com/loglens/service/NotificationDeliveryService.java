@@ -48,6 +48,8 @@ public class NotificationDeliveryService {
     private final LlDeveloperRepository developers;
     private final ProcessingProperties properties;
     private final TransactionTemplate tx;
+    @javax.persistence.PersistenceContext
+    private javax.persistence.EntityManager em;
 
     public NotificationDeliveryService(LlNotificationRepository notifications, LlDeveloperRepository developers, ProcessingProperties properties, PlatformTransactionManager manager) {
         this.notifications = notifications;
@@ -77,6 +79,22 @@ public class NotificationDeliveryService {
             }
             return Optional.empty();
         });
+    }
+
+    public java.util.Map<String,String> preview(Delivery delivery){
+        return tx.execute(status->{
+            java.util.Map<String,String> display=new java.util.LinkedHashMap<>();
+            java.util.List<Object[]> rows=em.createQuery("select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor) from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor where e.id=:id",Object[].class)
+                .setParameter("id",delivery.logId).setMaxResults(1).getResultList();
+            if(!rows.isEmpty()){
+                Object[] row=rows.get(0);display.put("project",compact(row[0],50));display.put("environment",compact(row[1],20));display.put("codeAuthor",compact(row[2],80));
+            }
+            return display;
+        });
+    }
+    private static String compact(Object value,int max){
+        String text=value==null?"":String.valueOf(value).replaceAll("\\s+"," ").trim();int count=text.codePointCount(0,text.length());
+        return count<=max?text:text.substring(0,text.offsetByCodePoints(0,max-1))+"…";
     }
 
     public boolean sent(Delivery delivery) {

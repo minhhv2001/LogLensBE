@@ -1,6 +1,7 @@
 package com.loglens.oracle.repository;
 
 import com.loglens.oracle.entity.LlAiAnalysis;
+import com.loglens.dto.DashboardSummary;
 import com.loglens.oracle.dao.LlErrorLogDao;
 import org.springframework.context.annotation.Import;
 import com.loglens.oracle.entity.LlAnalysisJob;
@@ -215,6 +216,87 @@ class RepositoryIntegrationTest {
         assertThat(stored.getResolvedDate()).isEqualTo(completed);
         assertThat(stored.getNoteResolution()).isEqualTo("Đã bổ sung kiểm tra null và kiểm thử lại chức năng");
         assertThat(stored.getVersionNo()).isEqualTo(3L);
+    }
+
+
+    @Test
+    void dashboardFiltersOneProjectAcrossEnvironmentsAndCountsUnknownWithoutInventingSeverity() {
+        LlProject project = project();
+        LlDeveloper dev = developer();
+        Instant from = Instant.parse("2026-12-14T00:00:00Z");
+        Instant to = from.plusSeconds(3600);
+        LlErrorLog critical = classified(project, "critical-prod", "PROD", "CRITICAL", from);
+        critical.setStatus(LlErrorLog.STATUS_IN_PROGRESS);
+        critical.setIdAssignedDeveloper(dev.getId());
+        errors.saveAndFlush(critical);
+        LlErrorLog high = classified(project, "high-prod", "PRODUCTION", "HIGH", to);
+        high.setStatus(LlErrorLog.STATUS_RESOLVED);
+        high.setIdAssignedDeveloper(dev.getId());
+        high.setResolvedDate(to);
+        errors.saveAndFlush(high);
+        classified(project, "medium-prod", "PRODUCTION", "MEDIUM", from);
+        classified(project, "low-prod", "PRODUCTION", "LOW", from);
+        classified(project, "unknown-prod", "PRODUCTION", "UNKNOWN", from);
+        LlErrorLog pending = log(project, "pending-prod", null, from);
+        pending.setEnvironment("PRODUCTION");
+        errors.saveAndFlush(pending);
+        classified(project, "staging", "STAGING", "MEDIUM", from);
+        classified(project, "test", "TEST", "LOW", from);
+        classified(project, "outside-window", "PRODUCTION", "CRITICAL", from.minusSeconds(1));
+        classified(project(), "other-project", "PRODUCTION", "CRITICAL", from);
+        entityManager.clear();
+
+        DashboardSummary summary = errorLogDao.dashboard(project.getId(), "prod", from, to);
+        assertThat(summary.getTotalErrors()).isEqualTo(6);
+        assertThat(summary.getAnalyzedErrors()).isEqualTo(5);
+        assertThat(summary.getNewErrors()).isEqualTo(4);
+        assertThat(summary.getInProgressErrors()).isEqualTo(1);
+        assertThat(summary.getResolvedErrors()).isEqualTo(1);
+        assertThat(summary.getCriticalErrors()).isEqualTo(1);
+        assertThat(summary.getHighErrors()).isEqualTo(1);
+        assertThat(summary.getMediumErrors()).isEqualTo(1);
+        assertThat(summary.getLowErrors()).isEqualTo(1);
+        assertThat(summary.getUnclassifiedErrors()).isEqualTo(2);
+        assertThat(errorLogDao.dashboard(project.getId(), null, from, to).getTotalErrors()).isEqualTo(8);
+        assertThat(errorLogDao.dashboard(project.getId(), "STAGING", from, to).getTotalErrors()).isEqualTo(1);
+        assertThat(errorLogDao.dashboard(project.getId(), "TEST", from, to).getTotalErrors()).isEqualTo(1);
+        assertThat(errorLogDao.dashboard(project().getId(), null, null, null).getTotalErrors()).isZero();
+        assertThat(errorLogDao.search(project.getId(), null, "PRO", "HIGH", from, to, PageRequest.of(0, 1)).getContent())
+                .extracting(LlErrorLog::getId).containsExactly(high.getId());
+        assertThat(errorLogDao.search(project.getId(), null, "PRODUCTION", "UNKNOWN", from, to, PageRequest.of(0, 1)).getTotalElements()).isEqualTo(2);
+        assertThat(errorLogDao.searchAnalyzed(project.getId(), null, "PRODUCTION", "UNKNOWN", from, to, PageRequest.of(0, 1)).getTotalElements()).isEqualTo(1);
+        LlAiAnalysis result = analyses.findByIdLog(critical.getId()).get();
+        assertThat(result.getSeverityReason()).isEqualTo("Đánh giá dựa trên ảnh hưởng ghi trong log");
+    }
+
+    @Test
+    void classificationNormalizesValuesAndRejectsUnsupportedTypes() {
+        LlErrorLog log = new LlErrorLog();
+        assertThat(log.getEnvironment()).isEqualTo("TEST");
+        log.setEnvironment(" staging ");
+        assertThat(log.getEnvironment()).isEqualTo("STAGING");
+        log.setEnvironment("prod");
+        assertThat(log.getEnvironment()).isEqualTo("PRODUCTION");
+        assertThatThrownBy(() -> log.setEnvironment("DEVELOPMENT")).isInstanceOf(IllegalArgumentException.class);
+        LlAiAnalysis result = new LlAiAnalysis();
+        assertThat(result.getSeverity()).isEqualTo("UNKNOWN");
+        result.setSeverity(" critical ");
+        assertThat(result.getSeverity()).isEqualTo("CRITICAL");
+        result.setSeverity(null);
+        assertThat(result.getSeverity()).isEqualTo("UNKNOWN");
+        assertThatThrownBy(() -> result.setSeverity("INVALID")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private LlErrorLog classified(LlProject project, String code, String environment, String severity, Instant occurred) {
+        LlErrorLog value = log(project, code, occurred, occurred);
+        value.setEnvironment(environment);
+        errors.saveAndFlush(value);
+        job(value);
+        LlAiAnalysis analysis = analysis(value, "Lỗi " + severity);
+        analysis.setSeverity(severity);
+        analysis.setSeverityReason("Đánh giá dựa trên ảnh hưởng ghi trong log");
+        analyses.saveAndFlush(analysis);
+        return value;
     }
 
     private LlProject project() {

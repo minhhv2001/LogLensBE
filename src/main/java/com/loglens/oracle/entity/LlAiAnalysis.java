@@ -5,6 +5,7 @@ import lombok.Setter;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 import java.time.Instant;
+import java.util.Locale;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
@@ -12,6 +13,7 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.Lob;
 import javax.persistence.PrePersist;
+import javax.persistence.PreUpdate;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
@@ -77,8 +79,47 @@ public class LlAiAnalysis extends BaseEntity {
     @Column(name = "ANALYZED_DATE", nullable = false)
     private Instant analyzedDate;
 
+
+    public static final String SEVERITY_CRITICAL = "CRITICAL";
+    public static final String SEVERITY_HIGH = "HIGH";
+    public static final String SEVERITY_MEDIUM = "MEDIUM";
+    public static final String SEVERITY_LOW = "LOW";
+    public static final String SEVERITY_UNKNOWN = "UNKNOWN";
+
+    /** Mức độ AI đánh giá; UNKNOWN là chưa đủ thông tin, không tự gán thành lỗi trung bình. */
+    @Column(name = "SEVERITY", nullable = false, length = 50)
+    private String severity = SEVERITY_UNKNOWN;
+
+    /** Lý do đánh giá mức độ nghiêm trọng, lưu văn bản dài. */
+    @Lob
+    @Column(name = "SEVERITY_REASON", columnDefinition = "CLOB")
+    private String severityReason;
+
+    public static String normalizeSeverity(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return SEVERITY_UNKNOWN;
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (!SEVERITY_CRITICAL.equals(normalized) && !SEVERITY_HIGH.equals(normalized)
+                && !SEVERITY_MEDIUM.equals(normalized) && !SEVERITY_LOW.equals(normalized)
+                && !SEVERITY_UNKNOWN.equals(normalized)) {
+            throw new IllegalArgumentException("Severity must be CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN");
+        }
+        return normalized;
+    }
+
+    public void setSeverity(String severity) {
+        this.severity = normalizeSeverity(severity);
+    }
+
+    @PreUpdate
+    private void normalizeClassification() {
+        severity = normalizeSeverity(severity);
+    }
+
     @PrePersist
     private void initializeForInsert() {
+        severity = normalizeSeverity(severity);
         Instant now = Instant.now();
         if (analyzedDate == null) {
             analyzedDate = now;

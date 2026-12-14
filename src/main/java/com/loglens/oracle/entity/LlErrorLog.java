@@ -5,6 +5,7 @@ import lombok.Setter;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 import java.time.Instant;
+import java.util.Locale;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
@@ -47,7 +48,7 @@ public class LlErrorLog extends BaseEntity {
     @Column(name = "CODE_EVENT", nullable = false, length = 255)
     private String codeEvent;
 
-    /** Môi trường phát sinh: TEST - Máy test; PROD - Production */
+    /** Môi trường của từng log: TEST, STAGING hoặc PRODUCTION; một dự án có cả ba loại. */
     @Column(name = "ENVIRONMENT", nullable = false, length = 50)
     private String environment = "TEST";
 
@@ -164,8 +165,32 @@ public class LlErrorLog extends BaseEntity {
     @Column(name = "MODIFIED_EPOCH_MS", nullable = false, precision = 19, scale = 0)
     private Long modifiedEpochMs;
 
+
+    public static final String ENV_TEST = "TEST";
+    public static final String ENV_STAGING = "STAGING";
+    public static final String ENV_PRODUCTION = "PRODUCTION";
+
+    public static String normalizeEnvironment(String value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Environment is required");
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if ("PROD".equals(normalized) || "PRO".equals(normalized)) {
+            normalized = ENV_PRODUCTION;
+        }
+        if (!ENV_TEST.equals(normalized) && !ENV_STAGING.equals(normalized) && !ENV_PRODUCTION.equals(normalized)) {
+            throw new IllegalArgumentException("Environment must be TEST, STAGING or PRODUCTION");
+        }
+        return normalized;
+    }
+
+    public void setEnvironment(String environment) {
+        this.environment = normalizeEnvironment(environment);
+    }
+
     @PrePersist
     private void initializeForInsert() {
+        environment = normalizeEnvironment(environment);
         Instant now = Instant.now();
         if (receivedDate == null) {
             receivedDate = now;
@@ -180,6 +205,7 @@ public class LlErrorLog extends BaseEntity {
 
     @PreUpdate
     private void advanceSyncVersion() {
+        environment = normalizeEnvironment(environment);
         long now = System.currentTimeMillis();
         modifiedEpochMs = modifiedEpochMs == null ? now : Math.max(now, modifiedEpochMs + 1);
     }

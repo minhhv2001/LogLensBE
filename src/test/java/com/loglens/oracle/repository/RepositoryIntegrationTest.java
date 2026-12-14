@@ -56,7 +56,6 @@ class RepositoryIntegrationTest {
         LlErrorLog log = log(project, "round-trip", null, null);
         log.setLogException(stack);
         log.setIdCodeAuthor(dev.getId());
-        log.setIdAssignedDeveloper(dev.getId());
         errors.saveAndFlush(log);
         LlAnalysisJob job = job(log);
         LlAiAnalysis analysis = analysis(log, stack);
@@ -182,6 +181,40 @@ class RepositoryIntegrationTest {
             errors.deleteById(original.getId());
             projects.deleteById(project.getId());
         }
+    }
+
+
+    @Test
+    void developerAcceptsThenCompletesTheSameErrorWithANote() {
+        LlDeveloper developer = developer();
+        LlErrorLog log = errors.saveAndFlush(log(project(), "accept-and-complete", null, null));
+        assertThat(log.getStatus()).isEqualTo(LlErrorLog.STATUS_NEW);
+        assertThat(log.getIdAssignedDeveloper()).isNull();
+        assertThat(log.getResolvedDate()).isNull();
+
+        // ID của tài khoản xác thực khi Dev bấm Tiếp nhận.
+        log.setIdAssignedDeveloper(developer.getId());
+        log.setStatus(LlErrorLog.STATUS_IN_PROGRESS);
+        log.setNoteResolution("Đang kiểm tra exception");
+        errors.saveAndFlush(log);
+        entityManager.clear();
+        log = errors.findById(log.getId()).get();
+        assertThat(log.getIdAssignedDeveloper()).isEqualTo(developer.getId());
+        assertThat(log.getStatus()).isEqualTo(LlErrorLog.STATUS_IN_PROGRESS);
+        assertThat(log.getResolvedDate()).isNull();
+
+        Instant completed = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        log.setNoteResolution("Đã bổ sung kiểm tra null và kiểm thử lại chức năng");
+        log.setStatus(LlErrorLog.STATUS_RESOLVED);
+        log.setResolvedDate(completed);
+        errors.saveAndFlush(log);
+        entityManager.clear();
+        LlErrorLog stored = errors.findById(log.getId()).get();
+        assertThat(stored.getIdAssignedDeveloper()).isEqualTo(developer.getId());
+        assertThat(stored.getStatus()).isEqualTo(LlErrorLog.STATUS_RESOLVED);
+        assertThat(stored.getResolvedDate()).isEqualTo(completed);
+        assertThat(stored.getNoteResolution()).isEqualTo("Đã bổ sung kiểm tra null và kiểm thử lại chức năng");
+        assertThat(stored.getVersionNo()).isEqualTo(3L);
     }
 
     private LlProject project() {

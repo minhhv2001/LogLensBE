@@ -67,7 +67,7 @@ public class LlErrorLog extends BaseEntity {
     @Column(name = "SOURCE_CODE_AUTHOR", nullable = false, length = 50)
     private String sourceCodeAuthor = "UNKNOWN";
 
-    /** ID Dev được giao xử lý lỗi, liên kết LL_DEVELOPER.ID */
+    /** ID Dev đang đăng nhập bấm Tiếp nhận; để NULL khi lỗi mới, giữ nguyên đến khi hoàn thành. */
     @Column(name = "ID_ASSIGNED_DEVELOPER", precision = 11, scale = 0)
     private Long idAssignedDeveloper;
 
@@ -142,15 +142,11 @@ public class LlErrorLog extends BaseEntity {
     @Column(name = "STATUS", nullable = false, precision = 4, scale = 0)
     private Integer status = 1;
 
-    /** ID Dev đánh dấu đã xử lý, liên kết LL_DEVELOPER.ID */
-    @Column(name = "RESOLVED_BY", precision = 11, scale = 0)
-    private Long resolvedBy;
-
-    /** Ngày đánh dấu đã xử lý (UTC) */
+    /** Thời gian Dev nhận việc đánh dấu hoàn thành (UTC), chỉ điền khi STATUS = 3. */
     @Column(name = "RESOLVED_DATE")
     private Instant resolvedDate;
 
-    /** Ghi chú xử lý hiện tại của Dev */
+    /** Ghi chú xử lý bằng văn bản của Dev tiếp nhận lỗi; lưu CLOB, không bắt buộc JSON. */
     @Lob
     @Column(name = "NOTE_RESOLUTION", columnDefinition = "CLOB")
     private String noteResolution;

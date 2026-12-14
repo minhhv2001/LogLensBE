@@ -1,5 +1,9 @@
-package com.loglens.entity;
+package com.loglens.oracle.entity;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 import java.time.Instant;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -14,12 +18,15 @@ import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "LL_ERROR_LOG", uniqueConstraints = {
         @UniqueConstraint(name = "LL_ERROR_SOURCE_UQ", columnNames = {"ID_PROJECT", "CODE_EVENT"})
 })
-@SequenceGenerator(name = "LL_ERROR_LOG_GEN", sequenceName = "LL_ERROR_LOG_SEQ", allocationSize = 1)
-public class ErrorLogEntity extends BaseEntity {
+public class LlErrorLog extends BaseEntity {
 
     public static final int STATUS_NEW = 1;
     public static final int STATUS_IN_PROGRESS = 2;
@@ -27,7 +34,8 @@ public class ErrorLogEntity extends BaseEntity {
 
     /** ID tự tăng bằng sequence */
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_ERROR_LOG_GEN")
+    @SequenceGenerator(name = "LL_ERROR_LOG_SEQ", sequenceName = "LL_ERROR_LOG_SEQ", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_ERROR_LOG_SEQ")
     @Column(name = "ID", nullable = false, precision = 11, scale = 0)
     private Long id;
 
@@ -178,261 +186,5 @@ public class ErrorLogEntity extends BaseEntity {
     private void advanceSyncVersion() {
         long now = System.currentTimeMillis();
         modifiedEpochMs = modifiedEpochMs == null ? now : Math.max(now, modifiedEpochMs + 1);
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Long getIdProject() {
-        return idProject;
-    }
-
-    public void setIdProject(Long idProject) {
-        this.idProject = idProject;
-    }
-
-    public String getCodeEvent() {
-        return codeEvent;
-    }
-
-    public void setCodeEvent(String codeEvent) {
-        this.codeEvent = codeEvent;
-    }
-
-    public String getEnvironment() {
-        return environment;
-    }
-
-    public void setEnvironment(String environment) {
-        this.environment = environment;
-    }
-
-    public String getNameFunction() {
-        return nameFunction;
-    }
-
-    public void setNameFunction(String nameFunction) {
-        this.nameFunction = nameFunction;
-    }
-
-    public Long getIdCodeAuthor() {
-        return idCodeAuthor;
-    }
-
-    public void setIdCodeAuthor(Long idCodeAuthor) {
-        this.idCodeAuthor = idCodeAuthor;
-    }
-
-    public String getNameCodeAuthor() {
-        return nameCodeAuthor;
-    }
-
-    public void setNameCodeAuthor(String nameCodeAuthor) {
-        this.nameCodeAuthor = nameCodeAuthor;
-    }
-
-    public String getSourceCodeAuthor() {
-        return sourceCodeAuthor;
-    }
-
-    public void setSourceCodeAuthor(String sourceCodeAuthor) {
-        this.sourceCodeAuthor = sourceCodeAuthor;
-    }
-
-    public Long getIdAssignedDeveloper() {
-        return idAssignedDeveloper;
-    }
-
-    public void setIdAssignedDeveloper(Long idAssignedDeveloper) {
-        this.idAssignedDeveloper = idAssignedDeveloper;
-    }
-
-    public String getHostSource() {
-        return hostSource;
-    }
-
-    public void setHostSource(String hostSource) {
-        this.hostSource = hostSource;
-    }
-
-    public String getVersionRelease() {
-        return versionRelease;
-    }
-
-    public void setVersionRelease(String versionRelease) {
-        this.versionRelease = versionRelease;
-    }
-
-    public String getCodeTrace() {
-        return codeTrace;
-    }
-
-    public void setCodeTrace(String codeTrace) {
-        this.codeTrace = codeTrace;
-    }
-
-    public String getUrlRequest() {
-        return urlRequest;
-    }
-
-    public void setUrlRequest(String urlRequest) {
-        this.urlRequest = urlRequest;
-    }
-
-    public Instant getOccurredDate() {
-        return occurredDate;
-    }
-
-    public void setOccurredDate(Instant occurredDate) {
-        this.occurredDate = occurredDate;
-    }
-
-    public Instant getReceivedDate() {
-        return receivedDate;
-    }
-
-    public void setReceivedDate(Instant receivedDate) {
-        this.receivedDate = receivedDate;
-    }
-
-    public String getTypeException() {
-        return typeException;
-    }
-
-    public void setTypeException(String typeException) {
-        this.typeException = typeException;
-    }
-
-    public String getTypeRootException() {
-        return typeRootException;
-    }
-
-    public void setTypeRootException(String typeRootException) {
-        this.typeRootException = typeRootException;
-    }
-
-    public String getMessageException() {
-        return messageException;
-    }
-
-    public void setMessageException(String messageException) {
-        this.messageException = messageException;
-    }
-
-    public String getNameClass() {
-        return nameClass;
-    }
-
-    public void setNameClass(String nameClass) {
-        this.nameClass = nameClass;
-    }
-
-    public String getNameMethod() {
-        return nameMethod;
-    }
-
-    public void setNameMethod(String nameMethod) {
-        this.nameMethod = nameMethod;
-    }
-
-    public String getNameFile() {
-        return nameFile;
-    }
-
-    public void setNameFile(String nameFile) {
-        this.nameFile = nameFile;
-    }
-
-    public Long getLineNumber() {
-        return lineNumber;
-    }
-
-    public void setLineNumber(Long lineNumber) {
-        this.lineNumber = lineNumber;
-    }
-
-    public String getLogException() {
-        return logException;
-    }
-
-    public void setLogException(String logException) {
-        this.logException = logException;
-    }
-
-    public String getInfoContext() {
-        return infoContext;
-    }
-
-    public void setInfoContext(String infoContext) {
-        this.infoContext = infoContext;
-    }
-
-    public String getKeyHash() {
-        return keyHash;
-    }
-
-    public void setKeyHash(String keyHash) {
-        this.keyHash = keyHash;
-    }
-
-    public Integer getStatus() {
-        return status;
-    }
-
-    public void setStatus(Integer status) {
-        this.status = status;
-    }
-
-    public Long getResolvedBy() {
-        return resolvedBy;
-    }
-
-    public void setResolvedBy(Long resolvedBy) {
-        this.resolvedBy = resolvedBy;
-    }
-
-    public Instant getResolvedDate() {
-        return resolvedDate;
-    }
-
-    public void setResolvedDate(Instant resolvedDate) {
-        this.resolvedDate = resolvedDate;
-    }
-
-    public String getNoteResolution() {
-        return noteResolution;
-    }
-
-    public void setNoteResolution(String noteResolution) {
-        this.noteResolution = noteResolution;
-    }
-
-    public Integer getIsSimulated() {
-        return isSimulated;
-    }
-
-    public void setIsSimulated(Integer isSimulated) {
-        this.isSimulated = isSimulated;
-    }
-
-    public Long getVersionNo() {
-        return versionNo;
-    }
-
-    public void setVersionNo(Long versionNo) {
-        this.versionNo = versionNo;
-    }
-
-    public Long getModifiedEpochMs() {
-        return modifiedEpochMs;
-    }
-
-    public void setModifiedEpochMs(Long modifiedEpochMs) {
-        this.modifiedEpochMs = modifiedEpochMs;
     }
 }

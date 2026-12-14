@@ -1,5 +1,9 @@
-package com.loglens.entity;
+package com.loglens.oracle.entity;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
@@ -9,16 +13,20 @@ import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "LL_PROJECT", uniqueConstraints = {
         @UniqueConstraint(name = "LL_PROJECT_CODE_UQ", columnNames = {"CODE_PROJECT"})
 })
-@SequenceGenerator(name = "LL_PROJECT_GEN", sequenceName = "LL_PROJECT_SEQ", allocationSize = 1)
-public class ProjectEntity extends BaseEntity {
+public class LlProject extends BaseEntity {
 
     /** ID tự tăng bằng sequence */
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_PROJECT_GEN")
+    @SequenceGenerator(name = "LL_PROJECT_SEQ", sequenceName = "LL_PROJECT_SEQ", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_PROJECT_SEQ")
     @Column(name = "ID", nullable = false, precision = 11, scale = 0)
     private Long id;
 
@@ -33,36 +41,4 @@ public class ProjectEntity extends BaseEntity {
     /** Trạng thái dự án: 0 - Ngừng sử dụng; 1 - Đang sử dụng */
     @Column(name = "STATUS", nullable = false, precision = 4, scale = 0)
     private Integer status = 1;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getCodeProject() {
-        return codeProject;
-    }
-
-    public void setCodeProject(String codeProject) {
-        this.codeProject = codeProject;
-    }
-
-    public String getNameProject() {
-        return nameProject;
-    }
-
-    public void setNameProject(String nameProject) {
-        this.nameProject = nameProject;
-    }
-
-    public Integer getStatus() {
-        return status;
-    }
-
-    public void setStatus(Integer status) {
-        this.status = status;
-    }
 }

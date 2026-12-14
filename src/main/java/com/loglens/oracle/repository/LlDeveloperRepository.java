@@ -1,0 +1,15 @@
+package com.loglens.oracle.repository;
+
+import com.loglens.oracle.entity.LlDeveloper;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface LlDeveloperRepository extends JpaRepository<LlDeveloper, Long> {
+    Optional<LlDeveloper> findByUsername(String username);
+    Optional<LlDeveloper> findByUsernameAndStatus(String username, Integer status);
+    Optional<LlDeveloper> findByCodeDeveloper(String codeDeveloper);
+    Optional<LlDeveloper> findByDeviceId(String deviceId);
+    Optional<LlDeveloper> findByFcmTokenHash(String fcmTokenHash);
+}

@@ -21,4 +21,4 @@ java -jar target/loglensbe-1.0.0.jar
 IntelliJ: mở pom.xml, chọn JDK 8, chạy com.loglens.LogLensApplication; working directory là thư mục repo.
 Health: http://localhost:1703/loglens/api/actuator/health
 
-Các package: entity, repository, controller, service, dto, exception. Test dùng H2 riêng trong bộ nhớ. SQL/note cũ lưu local tại .local-backup, không đưa lên Git.
+Các package Oracle theo bố cục GPG: com.loglens.oracle.dao, entity, repository, secondentity, secondrepository. Entity dùng Lombok, ví dụ LlProject/LlErrorLog; repository tương ứng LlProjectRepository/LlErrorLogRepository. DAO chứa truy vấn lọc/phân trang. Hai package second* là dự phòng, chưa cấu hình datasource thứ hai. Các package ứng dụng khác: controller, service, dto, exception. Test dùng H2 riêng trong bộ nhớ. SQL/note cũ lưu local tại .local-backup, không đưa lên Git.

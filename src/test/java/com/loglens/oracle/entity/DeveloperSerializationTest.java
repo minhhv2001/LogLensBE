@@ -1,4 +1,4 @@
-package com.loglens.entity;
+package com.loglens.oracle.entity;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DeveloperSerializationTest {
     @Test
     void developerSecretsAreExcludedFromJson() throws Exception {
-        DeveloperEntity dev = new DeveloperEntity();
+        LlDeveloper dev = new LlDeveloper();
         dev.setUsername("test-dev");
         dev.setPasswordHash("test-only-hash");
         dev.setFcmToken("test-only-token");

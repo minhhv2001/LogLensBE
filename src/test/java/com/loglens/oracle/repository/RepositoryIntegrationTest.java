@@ -1,11 +1,13 @@
-package com.loglens.repository;
+package com.loglens.oracle.repository;
 
-import com.loglens.entity.AiAnalysisEntity;
-import com.loglens.entity.AnalysisJobEntity;
-import com.loglens.entity.DeveloperEntity;
-import com.loglens.entity.ErrorLogEntity;
-import com.loglens.entity.NotificationEntity;
-import com.loglens.entity.ProjectEntity;
+import com.loglens.oracle.entity.LlAiAnalysis;
+import com.loglens.oracle.dao.LlErrorLogDao;
+import org.springframework.context.annotation.Import;
+import com.loglens.oracle.entity.LlAnalysisJob;
+import com.loglens.oracle.entity.LlDeveloper;
+import com.loglens.oracle.entity.LlErrorLog;
+import com.loglens.oracle.entity.LlNotification;
+import com.loglens.oracle.entity.LlProject;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
@@ -30,39 +32,41 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@Import(LlErrorLogDao.class)
 @DataJpaTest(showSql = false)
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class RepositoryIntegrationTest {
-    @Autowired private ProjectRepository projects;
-    @Autowired private DeveloperRepository developers;
-    @Autowired private ErrorLogRepository errors;
-    @Autowired private AnalysisJobRepository jobs;
-    @Autowired private AiAnalysisRepository analyses;
-    @Autowired private NotificationRepository notifications;
+    @Autowired private LlErrorLogDao errorLogDao;
+    @Autowired private LlProjectRepository projects;
+    @Autowired private LlDeveloperRepository developers;
+    @Autowired private LlErrorLogRepository errors;
+    @Autowired private LlAnalysisJobRepository jobs;
+    @Autowired private LlAiAnalysisRepository analyses;
+    @Autowired private LlNotificationRepository notifications;
     @Autowired private EntityManager entityManager;
     @Autowired private EntityManagerFactory entityManagerFactory;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
     void allSixRepositoriesRoundTripDefaultsSequencesAndLongVietnameseClobs() {
-        ProjectEntity project = project();
-        DeveloperEntity dev = developer();
+        LlProject project = project();
+        LlDeveloper dev = developer();
         String stack = String.join("", Collections.nCopies(1000, "Lỗi xử lý nhân viên; "));
-        ErrorLogEntity log = log(project, "round-trip", null, null);
+        LlErrorLog log = log(project, "round-trip", null, null);
         log.setLogException(stack);
         log.setIdCodeAuthor(dev.getId());
         log.setIdAssignedDeveloper(dev.getId());
         errors.saveAndFlush(log);
-        AnalysisJobEntity job = job(log);
-        AiAnalysisEntity analysis = analysis(log, stack);
-        NotificationEntity notification = notification(log, dev);
+        LlAnalysisJob job = job(log);
+        LlAiAnalysis analysis = analysis(log, stack);
+        LlNotification notification = notification(log, dev);
         entityManager.flush();
         entityManager.clear();
 
         assertThat(projects.findByCodeProject(project.getCodeProject())).isPresent();
         assertThat(developers.findByUsernameAndStatus(dev.getUsername(), 1)).isPresent();
-        ErrorLogEntity stored = errors.findByIdProjectAndCodeEvent(project.getId(), "round-trip").get();
+        LlErrorLog stored = errors.findByIdProjectAndCodeEvent(project.getId(), "round-trip").get();
         assertThat(stored.getId()).isPositive();
         assertThat(stored.getLogException()).isEqualTo(stack);
         assertThat(stored.getStatus()).isEqualTo(1);
@@ -72,18 +76,18 @@ class RepositoryIntegrationTest {
         assertThat(stored.getCreatedDate()).isBetween(Instant.now().minusSeconds(30), Instant.now().plusSeconds(1));
         assertThat(jobs.findByIdLog(log.getId()).get().getId()).isEqualTo(job.getId());
         assertThat(jobs.findReady(Instant.now().plusSeconds(1), PageRequest.of(0, 10)).getContent())
-                .extracting(AnalysisJobEntity::getId).contains(job.getId());
+                .extracting(LlAnalysisJob::getId).contains(job.getId());
         assertThat(jobs.findByIdForUpdate(job.getId())).isPresent();
         assertThat(analyses.findByIdLog(log.getId()).get().getSummary()).isEqualTo(stack);
         assertThat(analysis.getId()).isPositive();
         assertThat(notifications.findByIdAndIdDeveloper(notification.getId(), dev.getId())).isPresent();
         assertThat(notifications.findPendingPush(Instant.now().plusSeconds(1), 5, PageRequest.of(0, 10)).getContent())
-                .extracting(NotificationEntity::getId).contains(notification.getId());
+                .extracting(LlNotification::getId).contains(notification.getId());
     }
 
     @Test
     void duplicateEventWithinProjectIsRejected() {
-        ProjectEntity project = project();
+        LlProject project = project();
         errors.saveAndFlush(log(project, "same-source-event", null, null));
         assertThatThrownBy(() -> errors.saveAndFlush(log(project, "same-source-event", null, null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -91,12 +95,12 @@ class RepositoryIntegrationTest {
 
     @Test
     void listFiltersUseInclusiveSourceTimeReceivedFallbackAndAnalyzedSubset() {
-        ProjectEntity project = project();
-        ProjectEntity other = project();
+        LlProject project = project();
+        LlProject other = project();
         Instant from = Instant.parse("2026-12-10T00:00:00Z");
         Instant to = from.plusSeconds(3600);
-        ErrorLogEntity first = errors.saveAndFlush(log(project, "at-from", from, to.plusSeconds(100)));
-        ErrorLogEntity second = errors.saveAndFlush(log(project, "at-to", null, to));
+        LlErrorLog first = errors.saveAndFlush(log(project, "at-from", from, to.plusSeconds(100)));
+        LlErrorLog second = errors.saveAndFlush(log(project, "at-to", null, to));
         errors.saveAndFlush(log(project, "source-before-window", from.minusSeconds(1), from));
         errors.saveAndFlush(log(other, "other-project", from, from));
         job(second);
@@ -104,21 +108,21 @@ class RepositoryIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        Page<ErrorLogEntity> page = errors.search(project.getId(), 1, from, to, PageRequest.of(0, 1));
+        Page<LlErrorLog> page = errorLogDao.search(project.getId(), 1, from, to, PageRequest.of(0, 1));
         assertThat(page.getTotalElements()).isEqualTo(2);
-        assertThat(page.getContent()).extracting(ErrorLogEntity::getId).containsExactly(second.getId());
-        assertThat(errors.search(project.getId(), 1, from, to, PageRequest.of(1, 1)).getContent())
-                .extracting(ErrorLogEntity::getId).containsExactly(first.getId());
-        assertThat(errors.searchAnalyzed(project.getId(), null, from, to, PageRequest.of(0, 1)).getContent())
-                .extracting(ErrorLogEntity::getId).containsExactly(second.getId());
-        assertThat(errors.search(project.getId(), 2, null, null, PageRequest.of(0, 10))).isEmpty();
+        assertThat(page.getContent()).extracting(LlErrorLog::getId).containsExactly(second.getId());
+        assertThat(errorLogDao.search(project.getId(), 1, from, to, PageRequest.of(1, 1)).getContent())
+                .extracting(LlErrorLog::getId).containsExactly(first.getId());
+        assertThat(errorLogDao.searchAnalyzed(project.getId(), null, from, to, PageRequest.of(0, 1)).getContent())
+                .extracting(LlErrorLog::getId).containsExactly(second.getId());
+        assertThat(errorLogDao.search(project.getId(), 2, null, null, PageRequest.of(0, 10))).isEmpty();
     }
 
     @Test
     void notificationReadIsScopedToRecipientAndPreservesOriginalReadTime() {
-        DeveloperEntity owner = developer();
-        DeveloperEntity other = developer();
-        NotificationEntity notification = notification(errors.saveAndFlush(log(project(), "read", null, null)), owner);
+        LlDeveloper owner = developer();
+        LlDeveloper other = developer();
+        LlNotification notification = notification(errors.saveAndFlush(log(project(), "read", null, null)), owner);
         entityManager.flush();
         Instant firstRead = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         assertThat(notifications.countByIdDeveloperAndReadDateIsNull(owner.getId())).isEqualTo(1);
@@ -135,7 +139,7 @@ class RepositoryIntegrationTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Asia/Bangkok"));
             Instant expected = Instant.parse("2026-12-11T02:00:00.123456Z");
-            ErrorLogEntity log = errors.saveAndFlush(log(project(), "timezone", expected, expected));
+            LlErrorLog log = errors.saveAndFlush(log(project(), "timezone", expected, expected));
             Instant raw = jdbc.queryForObject("SELECT OCCURRED_DATE FROM LL_ERROR_LOG WHERE ID = ?",
                     (rs, row) -> rs.getTimestamp(1, Calendar.getInstance(TimeZone.getTimeZone("UTC"))).toInstant(), log.getId());
             assertThat(raw).isEqualTo(expected);
@@ -149,8 +153,8 @@ class RepositoryIntegrationTest {
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void staleUpdateIsRejectedAndSyncVersionAlwaysIncreases() {
-        ProjectEntity project = project();
-        ErrorLogEntity original = log(project, "version-conflict", null, null);
+        LlProject project = project();
+        LlErrorLog original = log(project, "version-conflict", null, null);
         long futureEpoch = Instant.now().plusSeconds(86400).toEpochMilli();
         original.setModifiedEpochMs(futureEpoch);
         errors.saveAndFlush(original);
@@ -159,14 +163,14 @@ class RepositoryIntegrationTest {
         try {
             first.getTransaction().begin();
             second.getTransaction().begin();
-            ErrorLogEntity a = first.find(ErrorLogEntity.class, original.getId());
-            ErrorLogEntity b = second.find(ErrorLogEntity.class, original.getId());
+            LlErrorLog a = first.find(LlErrorLog.class, original.getId());
+            LlErrorLog b = second.find(LlErrorLog.class, original.getId());
             a.setNameFunction("Cập nhật thứ nhất");
             first.getTransaction().commit();
             b.setNameFunction("Cập nhật đã cũ");
             assertThatThrownBy(second::flush).isInstanceOf(OptimisticLockException.class);
             second.getTransaction().rollback();
-            ErrorLogEntity stored = errors.findById(original.getId()).get();
+            LlErrorLog stored = errors.findById(original.getId()).get();
             assertThat(stored.getVersionNo()).isEqualTo(2L);
             assertThat(stored.getModifiedEpochMs()).isEqualTo(futureEpoch + 1);
             assertThat(stored.getNameFunction()).isEqualTo("Cập nhật thứ nhất");
@@ -180,16 +184,16 @@ class RepositoryIntegrationTest {
         }
     }
 
-    private ProjectEntity project() {
-        ProjectEntity value = new ProjectEntity();
+    private LlProject project() {
+        LlProject value = new LlProject();
         value.setCodeProject("TEST_" + UUID.randomUUID().toString().toUpperCase(Locale.ROOT));
         value.setNameProject("Dự án kiểm thử");
         return projects.saveAndFlush(value);
     }
 
-    private DeveloperEntity developer() {
+    private LlDeveloper developer() {
         String unique = UUID.randomUUID().toString();
-        DeveloperEntity value = new DeveloperEntity();
+        LlDeveloper value = new LlDeveloper();
         value.setCodeDeveloper("TEST_" + unique);
         value.setUsername("test_" + unique);
         value.setPasswordHash("test-only-encoded-password");
@@ -197,8 +201,8 @@ class RepositoryIntegrationTest {
         return developers.saveAndFlush(value);
     }
 
-    private ErrorLogEntity log(ProjectEntity project, String code, Instant occurred, Instant received) {
-        ErrorLogEntity value = new ErrorLogEntity();
+    private LlErrorLog log(LlProject project, String code, Instant occurred, Instant received) {
+        LlErrorLog value = new LlErrorLog();
         value.setIdProject(project.getId());
         value.setCodeEvent(code);
         value.setLogException("java.lang.NullPointerException: Lỗi minh họa");
@@ -208,14 +212,14 @@ class RepositoryIntegrationTest {
         return value;
     }
 
-    private AnalysisJobEntity job(ErrorLogEntity log) {
-        AnalysisJobEntity value = new AnalysisJobEntity();
+    private LlAnalysisJob job(LlErrorLog log) {
+        LlAnalysisJob value = new LlAnalysisJob();
         value.setIdLog(log.getId());
         return jobs.saveAndFlush(value);
     }
 
-    private AiAnalysisEntity analysis(ErrorLogEntity log, String summary) {
-        AiAnalysisEntity value = new AiAnalysisEntity();
+    private LlAiAnalysis analysis(LlErrorLog log, String summary) {
+        LlAiAnalysis value = new LlAiAnalysis();
         value.setIdLog(log.getId());
         value.setSummary(summary);
         value.setSuspectedCause("Đối tượng chưa được khởi tạo");
@@ -224,8 +228,8 @@ class RepositoryIntegrationTest {
         return analyses.saveAndFlush(value);
     }
 
-    private NotificationEntity notification(ErrorLogEntity log, DeveloperEntity developer) {
-        NotificationEntity value = new NotificationEntity();
+    private LlNotification notification(LlErrorLog log, LlDeveloper developer) {
+        LlNotification value = new LlNotification();
         value.setIdLog(log.getId());
         value.setIdDeveloper(developer.getId());
         value.setKeyDedupe("test:" + UUID.randomUUID());

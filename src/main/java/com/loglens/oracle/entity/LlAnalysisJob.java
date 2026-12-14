@@ -1,5 +1,9 @@
-package com.loglens.entity;
+package com.loglens.oracle.entity;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 import java.time.Instant;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -12,12 +16,15 @@ import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "LL_ANALYSIS_JOB", uniqueConstraints = {
         @UniqueConstraint(name = "LL_JOB_LOG_UQ", columnNames = {"ID_LOG"})
 })
-@SequenceGenerator(name = "LL_ANALYSIS_JOB_GEN", sequenceName = "LL_ANALYSIS_JOB_SEQ", allocationSize = 1)
-public class AnalysisJobEntity extends BaseEntity {
+public class LlAnalysisJob extends BaseEntity {
 
     public static final String PENDING = "PENDING";
     public static final String PROCESSING = "PROCESSING";
@@ -27,7 +34,8 @@ public class AnalysisJobEntity extends BaseEntity {
 
     /** ID tự tăng bằng sequence */
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_ANALYSIS_JOB_GEN")
+    @SequenceGenerator(name = "LL_ANALYSIS_JOB_SEQ", sequenceName = "LL_ANALYSIS_JOB_SEQ", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_ANALYSIS_JOB_SEQ")
     @Column(name = "ID", nullable = false, precision = 11, scale = 0)
     private Long id;
 
@@ -82,101 +90,5 @@ public class AnalysisJobEntity extends BaseEntity {
         if (readyDate == null) {
             readyDate = now;
         }
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Long getIdLog() {
-        return idLog;
-    }
-
-    public void setIdLog(Long idLog) {
-        this.idLog = idLog;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public Integer getCountAttempt() {
-        return countAttempt;
-    }
-
-    public void setCountAttempt(Integer countAttempt) {
-        this.countAttempt = countAttempt;
-    }
-
-    public Integer getMaxAttempt() {
-        return maxAttempt;
-    }
-
-    public void setMaxAttempt(Integer maxAttempt) {
-        this.maxAttempt = maxAttempt;
-    }
-
-    public Instant getReadyDate() {
-        return readyDate;
-    }
-
-    public void setReadyDate(Instant readyDate) {
-        this.readyDate = readyDate;
-    }
-
-    public String getLockedBy() {
-        return lockedBy;
-    }
-
-    public void setLockedBy(String lockedBy) {
-        this.lockedBy = lockedBy;
-    }
-
-    public String getLockToken() {
-        return lockToken;
-    }
-
-    public void setLockToken(String lockToken) {
-        this.lockToken = lockToken;
-    }
-
-    public Instant getLockedDate() {
-        return lockedDate;
-    }
-
-    public void setLockedDate(Instant lockedDate) {
-        this.lockedDate = lockedDate;
-    }
-
-    public Instant getLockExpiredDate() {
-        return lockExpiredDate;
-    }
-
-    public void setLockExpiredDate(Instant lockExpiredDate) {
-        this.lockExpiredDate = lockExpiredDate;
-    }
-
-    public String getLastError() {
-        return lastError;
-    }
-
-    public void setLastError(String lastError) {
-        this.lastError = lastError;
-    }
-
-    public Instant getFinishedDate() {
-        return finishedDate;
-    }
-
-    public void setFinishedDate(Instant finishedDate) {
-        this.finishedDate = finishedDate;
     }
 }

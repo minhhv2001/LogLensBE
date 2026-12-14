@@ -1,5 +1,9 @@
-package com.loglens.entity;
+package com.loglens.oracle.entity;
 
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 import java.time.Instant;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -12,16 +16,20 @@ import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
 
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "LL_NOTIFICATION", uniqueConstraints = {
         @UniqueConstraint(name = "LL_NOTI_DEDUPE_UQ", columnNames = {"ID_DEVELOPER", "KEY_DEDUPE"})
 })
-@SequenceGenerator(name = "LL_NOTIFICATION_GEN", sequenceName = "LL_NOTIFICATION_SEQ", allocationSize = 1)
-public class NotificationEntity extends BaseEntity {
+public class LlNotification extends BaseEntity {
 
     /** ID tự tăng bằng sequence */
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_NOTIFICATION_GEN")
+    @SequenceGenerator(name = "LL_NOTIFICATION_SEQ", sequenceName = "LL_NOTIFICATION_SEQ", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "LL_NOTIFICATION_SEQ")
     @Column(name = "ID", nullable = false, precision = 11, scale = 0)
     private Long id;
 
@@ -77,101 +85,5 @@ public class NotificationEntity extends BaseEntity {
         if (nextPushDate == null) {
             nextPushDate = now;
         }
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public Long getIdLog() {
-        return idLog;
-    }
-
-    public void setIdLog(Long idLog) {
-        this.idLog = idLog;
-    }
-
-    public Long getIdDeveloper() {
-        return idDeveloper;
-    }
-
-    public void setIdDeveloper(Long idDeveloper) {
-        this.idDeveloper = idDeveloper;
-    }
-
-    public String getKeyDedupe() {
-        return keyDedupe;
-    }
-
-    public void setKeyDedupe(String keyDedupe) {
-        this.keyDedupe = keyDedupe;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public String getContent() {
-        return content;
-    }
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    public Instant getReadDate() {
-        return readDate;
-    }
-
-    public void setReadDate(Instant readDate) {
-        this.readDate = readDate;
-    }
-
-    public String getStatusPush() {
-        return statusPush;
-    }
-
-    public void setStatusPush(String statusPush) {
-        this.statusPush = statusPush;
-    }
-
-    public Integer getCountPush() {
-        return countPush;
-    }
-
-    public void setCountPush(Integer countPush) {
-        this.countPush = countPush;
-    }
-
-    public Instant getNextPushDate() {
-        return nextPushDate;
-    }
-
-    public void setNextPushDate(Instant nextPushDate) {
-        this.nextPushDate = nextPushDate;
-    }
-
-    public Instant getPushDate() {
-        return pushDate;
-    }
-
-    public void setPushDate(Instant pushDate) {
-        this.pushDate = pushDate;
-    }
-
-    public String getErrorPush() {
-        return errorPush;
-    }
-
-    public void setErrorPush(String errorPush) {
-        this.errorPush = errorPush;
     }
 }

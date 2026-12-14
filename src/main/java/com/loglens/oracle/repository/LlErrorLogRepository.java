@@ -1,0 +1,15 @@
+package com.loglens.oracle.repository;
+
+import com.loglens.oracle.entity.LlErrorLog;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface LlErrorLogRepository extends JpaRepository<LlErrorLog, Long> {
+    Optional<LlErrorLog> findByIdProjectAndCodeEvent(Long idProject, String codeEvent);
+    Page<LlErrorLog> findByIdProject(Long idProject, Pageable pageable);
+    Page<LlErrorLog> findByStatus(Integer status, Pageable pageable);
+}

@@ -6,7 +6,9 @@ import com.loglens.dto.AppInfoResponse;
 import com.loglens.dto.EchoRequest;
 import com.loglens.dto.EchoResponse;
 import com.loglens.service.AppService;
+
 import javax.validation.Valid;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,10 +31,12 @@ public class AppController {
         return appService.getInfo();
     }
 
-    /** Sample endpoint for checking JSON requests and input validation. */
+    /**
+     * Sample endpoint for checking JSON requests and input validation.
+     */
     @PostMapping("/api/v1/echo")
     public EchoResponse echo(@Valid @RequestBody EchoRequest request) {
-        log.info("API_ECHO messageLength={}",request.getMessage().length());
+        log.info("API_ECHO messageLength={}", request.getMessage().length());
         return appService.echo(request.getMessage());
     }
 }

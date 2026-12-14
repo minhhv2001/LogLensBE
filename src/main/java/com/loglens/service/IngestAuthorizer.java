@@ -1,9 +1,11 @@
 package com.loglens.service;
 
 import com.loglens.exception.IngestException;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import javax.servlet.http.HttpServletRequest;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -11,20 +13,33 @@ import org.springframework.stereotype.Component;
 @Component
 public class IngestAuthorizer {
     private final byte[] expectedKey;
-    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DeveloperAuthorizer developers;
-    public IngestAuthorizer(@Value("${loglens.ingest.api-key:${LOGLENS_INGEST_API_KEY:}}") String key) { this.expectedKey = key.getBytes(StandardCharsets.UTF_8); }
-    /** Shared service token for the current local/internal read API, not a developer login session. */
+
+    public IngestAuthorizer(@Value("${loglens.ingest.api-key:${LOGLENS_INGEST_API_KEY:}}") String key) {
+        this.expectedKey = key.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Shared service token for the current local/internal read API, not a developer login session.
+     */
     public void checkRead(HttpServletRequest request) {
-        if(developers!=null && (developers.enabled() || developers.accepts(request))){developers.require(request);return;}
-        String authorization=request.getHeader("Authorization");
-        if(authorization!=null && authorization.startsWith("Bearer ")) {
-            final String token=authorization.substring(7);
+        if (developers != null && (developers.enabled() || developers.accepts(request))) {
+            developers.require(request);
+            return;
+        }
+        String authorization = request.getHeader("Authorization");
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            final String token = authorization.substring(7);
             check(new javax.servlet.http.HttpServletRequestWrapper(request) {
-                @Override public String getHeader(String name){return "X-LogLens-Key".equalsIgnoreCase(name)?token:super.getHeader(name);}
+                @Override
+                public String getHeader(String name) {
+                    return "X-LogLens-Key".equalsIgnoreCase(name) ? token : super.getHeader(name);
+                }
             });
         } else check(request);
     }
+
     public void check(HttpServletRequest request) {
         if (expectedKey.length == 0) {
             String remote = request.getRemoteAddr();

@@ -1,24 +1,21 @@
 # LogLensBE
 
-Backend Maven / Java 8 / Spring Boot 2.7.18, 6 entity + 6 Spring Data JPA repository cho Oracle. API hiện có info, echo, health; nghiệp vụ ingest/AI/đăng nhập/FCM sẽ thêm sau.
+Backend Maven / Java 8 / Spring Boot 2.7.18, 6 entity + 6 repository cho Oracle.
 
-## Cấu hình
+## Cấu hình và chạy
 
-- src/main/resources/application.properties: Oracle datasource, JPA/Hibernate, HikariCP, port 1703, context path /loglens/api và banner (cùng cách tổ chức với GPG).
-- src/main/resources/app_config.cfg: thông số ứng dụng, hiện có app.version; Spring nạp qua spring.config.import.
-- config/app_config-local.cfg: URL/username/password riêng trên máy, không lên Git. Clone mới cần tạo file này với spring.datasource.url/username/password hoặc cấp ORACLE_JDBC_URL/ORACLE_USERNAME/ORACLE_PASSWORD qua môi trường.
-- ddl-auto=none: dùng bảng và sequence đã có, không tự thay đổi DB.
+Tất cả key cấu hình nằm trực tiếp trong src/main/resources/application.properties: Oracle, JPA/Hibernate, HikariCP, port 1703, context path /loglens/api và banner. Không dùng file cfg hoặc spring.config.import.
 
-## Build và chạy
-
-Dùng JDK 8 (JAVA_HOME trỏ tới JDK 8 khi chạy terminal).
+Oracle URL/username/password lấy từ ORACLE_JDBC_URL, ORACLE_USERNAME, ORACLE_PASSWORD khi chạy. Trên máy hiện tại đã có IntelliJ Run Configuration "LogLensBE (local)" với các biến này; file .run/LogLensBE-local.run.xml chỉ giữ local và không nằm trong Git/JAR.
 
 ```powershell
 .\mvnw.cmd clean verify
 java -jar target/loglensbe-1.0.0.jar
 ```
 
-IntelliJ: mở pom.xml, chọn JDK 8, chạy com.loglens.LogLensApplication; working directory là thư mục repo.
+Dùng JDK 8/JAVA_HOME trỏ tới JDK 8. Chạy terminal/JAR cần cấp ba biến môi trường Oracle cho process; IntelliJ chọn LogLensBE (local).
 Health: http://localhost:1703/loglens/api/actuator/health
 
-Các package Oracle theo bố cục GPG: com.loglens.oracle.dao, entity, repository, secondentity, secondrepository. Entity dùng Lombok, ví dụ LlProject/LlErrorLog; repository tương ứng LlProjectRepository/LlErrorLogRepository. DAO chứa truy vấn lọc/phân trang. Hai package second* là dự phòng, chưa cấu hình datasource thứ hai. Các package ứng dụng khác: controller, service, dto, exception. Test dùng H2 riêng trong bộ nhớ. SQL/note cũ lưu local tại .local-backup, không đưa lên Git.
+Package Oracle theo mẫu GPG: com.loglens.oracle.dao, entity, repository, secondentity, secondrepository. Entity dùng Lombok; hai package second* chưa kích hoạt datasource thứ hai.
+
+API ingest/AI/đăng nhập/FCM chưa triển khai. Test dùng H2 riêng trong bộ nhớ; ddl-auto=none trên Oracle.

@@ -20,3 +20,6 @@ credentials/
 .local-backup/
 config/*-local.cfg
 config/*-local.properties
+
+# Local IntelliJ environment credentials
+.run/*-local.run.xml

@@ -4,8 +4,8 @@ Backend Maven / Java 8 / Spring Boot 2.7.18, 6 entity + 6 Spring Data JPA reposi
 
 ## Cấu hình
 
-- src/main/resources/application.properties: port 1703, context path /loglens/api, import cfg và banner.
-- src/main/resources/app_config.cfg: một datasource Oracle, JPA và HikariCP.
+- src/main/resources/application.properties: Oracle datasource, JPA/Hibernate, HikariCP, port 1703, context path /loglens/api và banner (cùng cách tổ chức với GPG).
+- src/main/resources/app_config.cfg: thông số ứng dụng, hiện có app.version; Spring nạp qua spring.config.import.
 - config/app_config-local.cfg: URL/username/password riêng trên máy, không lên Git. Clone mới cần tạo file này với spring.datasource.url/username/password hoặc cấp ORACLE_JDBC_URL/ORACLE_USERNAME/ORACLE_PASSWORD qua môi trường.
 - ddl-auto=none: dùng bảng và sequence đã có, không tự thay đổi DB.
 

@@ -41,3 +41,61 @@ spring.datasource.hikari.validation-timeout=5000
 
 # Banner
 spring.banner.location=classpath:banner.txt
+
+# Receive exceptions from HRM, KPI, ...; set the key locally or using an environment variable.
+loglens.ingest.api-key=${LOGLENS_INGEST_API_KEY:}
+# Without a key, only loopback connections can POST /logs.
+loglens.http.max-json-body-bytes=2097152
+
+# Background AI analysis (Gemini free tier has quotas and its own data-use terms).
+loglens.analysis.enabled=false
+loglens.analysis.api-key=${GEMINI_API_KEY:}
+loglens.analysis.model=gemini-3.1-flash-lite
+loglens.analysis.base-url=https://generativelanguage.googleapis.com/v1beta
+loglens.analysis.poll-delay-ms=15000
+loglens.analysis.lease-seconds=180
+loglens.analysis.retry-delay-seconds=30
+loglens.analysis.connect-timeout-ms=10000
+loglens.analysis.read-timeout-ms=60000
+loglens.analysis.max-input-chars=30000
+loglens.analysis.max-output-tokens=8192
+
+# FCM credentials stay outside this repository/JAR. Every active account gets its own inbox row.
+loglens.push.enabled=false
+loglens.push.project-id=${FCM_PROJECT_ID:}
+loglens.push.service-account-file=${FCM_SERVICE_ACCOUNT_FILE:}
+loglens.push.poll-delay-ms=1000
+loglens.push.lease-seconds=180
+loglens.push.max-attempts=5
+loglens.push.retry-delay-seconds=30
+loglens.push.connect-timeout-ms=10000
+loglens.push.read-timeout-ms=10000
+
+# Labels for dashboard charts; data timestamps remain UTC.
+loglens.dashboard.time-zone=Asia/Ho_Chi_Minh
+
+
+# Developer login JWT; fill environment variables locally. No fixed Dev tokens.
+loglens.auth.jwt-secret=${LOGLENS_JWT_SECRET:}
+loglens.auth.token-seconds=3600
+# SMTP for email verification, password change and forgotten-password OTP
+spring.mail.host=${SMTP_HOST:}
+spring.mail.port=${SMTP_PORT:587}
+spring.mail.username=${SMTP_USERNAME:}
+spring.mail.password=${SMTP_PASSWORD:}
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+spring.mail.properties.mail.smtp.connectiontimeout=10000
+spring.mail.properties.mail.smtp.timeout=10000
+spring.mail.properties.mail.smtp.writetimeout=10000
+loglens.mail.from=${SMTP_FROM:}
+
+# Group repeated open exceptions: sliding quiet-window, same source calendar month.
+loglens.ingest.dedupe-window-seconds=86400
+# Per-process ingress guard, per project; excess returns 429 + Retry-After.
+loglens.ingest.max-per-second=20
+loglens.ingest.burst=40
+# Per-process AI request caps (including failed attempts); jobs stay pending when exhausted.
+loglens.analysis.max-requests-per-minute=3
+loglens.analysis.max-requests-per-day=100

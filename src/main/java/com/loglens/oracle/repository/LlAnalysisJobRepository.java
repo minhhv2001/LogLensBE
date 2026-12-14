@@ -24,6 +24,21 @@ public interface LlAnalysisJobRepository extends JpaRepository<LlAnalysisJob, Lo
             + " order by j.readyDate asc, j.createdDate asc, j.id asc")
     Page<LlAnalysisJob> findReady(@Param("now") Instant now, Pageable pageable);
 
+    @Query("select j from LlAnalysisJob j where ((j.status in ('PENDING','RETRY_WAIT') and j.readyDate <= :now)"
+            + " or (j.status = 'PROCESSING' and (j.lockExpiredDate is null or j.lockExpiredDate <= :now)))"
+            + " order by j.readyDate asc, j.id asc")
+    Page<LlAnalysisJob> findClaimable(@Param("now") Instant now, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically=true,flushAutomatically=true)
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Query("update LlAnalysisJob j set j.status='PROCESSING', j.countAttempt=j.countAttempt+1,"
+            + " j.lockedBy=:worker, j.lockToken=:token, j.lockedDate=:now, j.lockExpiredDate=:expires,"
+            + " j.modifiedDate=:now where j.id=:id and j.countAttempt < j.maxAttempt"
+            + " and ((j.status in ('PENDING','RETRY_WAIT') and j.readyDate <= :now)"
+            + " or (j.status='PROCESSING' and (j.lockExpiredDate is null or j.lockExpiredDate <= :now)))")
+    int claim(@Param("id") Long id,@Param("worker") String worker,@Param("token") String token,
+            @Param("now") Instant now,@Param("expires") Instant expires);
+
     // Completion/fencing: an outer service transaction must own the lock until commit.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Transactional(propagation = Propagation.MANDATORY)

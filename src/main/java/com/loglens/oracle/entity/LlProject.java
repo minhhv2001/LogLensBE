@@ -19,7 +19,7 @@ import javax.persistence.UniqueConstraint;
 @AllArgsConstructor
 @Entity
 @Table(name = "LL_PROJECT", uniqueConstraints = {
-        @UniqueConstraint(name = "LL_PROJECT_CODE_UQ", columnNames = {"CODE_PROJECT"})
+        @UniqueConstraint(name = "LL_PROJECT_CODE_UQ", columnNames = {"CODE_PROJECT", "ENVIRONMENT"})
 })
 public class LlProject extends BaseEntity {
 
@@ -30,9 +30,13 @@ public class LlProject extends BaseEntity {
     @Column(name = "ID", nullable = false, precision = 11, scale = 0)
     private Long id;
 
-    /** Mã dự án: HRM, KPI, AOM, EAM, GPG, TOPUP, FINANCEL, HOLA FOOD */
+    /** Mã dự án: HRM, AOM, KPI, EAM, GPG, HOLARETAIL, FINANCE, ITOPUP */
     @Column(name = "CODE_PROJECT", nullable = false, length = 50)
     private String codeProject;
+
+    /** Môi trường đăng ký của dự án: TEST, STAGING, PRODUCTION. */
+    @Column(name="ENVIRONMENT",nullable=false,length=50)
+    private String environment="TEST";
 
     /** Tên dự án */
     @Column(name = "NAME_PROJECT", nullable = false, length = 500)

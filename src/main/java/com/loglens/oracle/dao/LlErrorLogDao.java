@@ -45,11 +45,11 @@ public class LlErrorLogDao {
     }
 
     /** Thống kê từng log, không nhân số lượng khi join kết quả AI duy nhất theo ID_LOG. */
-    public DashboardSummary dashboard(Long idProject, String environment, Instant fromDate, Instant toDate) {
-        StringBuilder where = new StringBuilder(" from LlErrorLog e left join LlAiAnalysis a on a.idLog = e.id where 1 = 1");
+    public DashboardSummary dashboard(java.util.Collection<Long> idProject, String environment, Instant fromDate, Instant toDate) {
+        StringBuilder where = new StringBuilder(" from LlErrorLog e left join LlAiAnalysis a on a.idLog = e.id where e.isSimulated = 0");
         Map<String, Object> parameters = new LinkedHashMap<>();
         if (idProject != null) {
-            where.append(" and e.idProject = :idProject");
+            where.append(" and e.idProject in (:idProject)");
             parameters.put("idProject", idProject);
         }
         if (environment != null) {
@@ -57,11 +57,11 @@ public class LlErrorLogDao {
             parameters.put("environment", LlErrorLog.normalizeEnvironment(environment));
         }
         if (fromDate != null) {
-            where.append(" and coalesce(e.occurredDate, e.receivedDate) >= :fromDate");
+            where.append(" and coalesce(e.lastOccurredDate, e.occurredDate, e.receivedDate) >= :fromDate");
             parameters.put("fromDate", fromDate);
         }
         if (toDate != null) {
-            where.append(" and coalesce(e.occurredDate, e.receivedDate) <= :toDate");
+            where.append(" and coalesce(e.lastOccurredDate, e.occurredDate, e.receivedDate) <= :toDate");
             parameters.put("toDate", toDate);
         }
         String select = "select count(e.id), sum(case when a.id is not null then 1 else 0 end),"
@@ -72,12 +72,12 @@ public class LlErrorLogDao {
                 + " sum(case when a.severity = 'HIGH' then 1 else 0 end),"
                 + " sum(case when a.severity = 'MEDIUM' then 1 else 0 end),"
                 + " sum(case when a.severity = 'LOW' then 1 else 0 end),"
-                + " sum(case when a.id is null or a.severity is null or a.severity = 'UNKNOWN' then 1 else 0 end)";
+                + " sum(case when a.id is null or a.severity is null or a.severity not in ('CRITICAL','HIGH','MEDIUM','LOW') then 1 else 0 end), sum(e.occurrenceCount)";
         TypedQuery<Object[]> query = entityManager.createQuery(select + where, Object[].class);
         parameters.forEach(query::setParameter);
         Object[] row = query.getSingleResult();
         return new DashboardSummary(value(row[0]), value(row[1]), value(row[2]), value(row[3]), value(row[4]),
-                value(row[5]), value(row[6]), value(row[7]), value(row[8]), value(row[9]));
+                value(row[5]), value(row[6]), value(row[7]), value(row[8]), value(row[9]), value(row[10]), value(row[10])-value(row[0]));
     }
 
     private static long value(Object value) {
@@ -97,11 +97,11 @@ public class LlErrorLogDao {
             parameters.put("status", status);
         }
         if (fromDate != null) {
-            where.append(" and coalesce(e.occurredDate, e.receivedDate) >= :fromDate");
+            where.append(" and coalesce(e.lastOccurredDate, e.occurredDate, e.receivedDate) >= :fromDate");
             parameters.put("fromDate", fromDate);
         }
         if (toDate != null) {
-            where.append(" and coalesce(e.occurredDate, e.receivedDate) <= :toDate");
+            where.append(" and coalesce(e.lastOccurredDate, e.occurredDate, e.receivedDate) <= :toDate");
             parameters.put("toDate", toDate);
         }
 
@@ -123,7 +123,7 @@ public class LlErrorLogDao {
             where.append(" and exists (select a.id from LlAiAnalysis a where a.idLog = e.id)");
         }
         TypedQuery<LlErrorLog> query = entityManager.createQuery("select e" + where
-                + " order by coalesce(e.occurredDate, e.receivedDate) desc, e.id desc", LlErrorLog.class);
+                + " order by coalesce(e.lastOccurredDate, e.occurredDate, e.receivedDate) desc, e.id desc", LlErrorLog.class);
         TypedQuery<Long> count = entityManager.createQuery("select count(e)" + where, Long.class);
         parameters.forEach((key, value) -> {
             query.setParameter(key, value);

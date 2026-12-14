@@ -1,0 +1,57 @@
+package com.loglens.service;
+
+import com.loglens.config.ProcessingProperties;
+import com.loglens.integration.ProcessingFailure;
+import com.loglens.oracle.entity.*;
+import com.loglens.oracle.repository.*;
+import java.time.Instant;
+import java.util.Optional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.*;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Attempt and next-push timestamp provide a lease/fence using existing columns. */
+@Service
+public class NotificationDeliveryService {
+    public static final class Delivery {
+        public final Long id,logId,recipientId;public final int attempt;public final Instant lease;public final String token;
+        public final boolean eligible;
+        public Delivery(Long id,Long logId,int attempt,Instant lease,String token,boolean eligible){this(id,logId,attempt,lease,token,eligible,null);}
+        public Delivery(Long id,Long logId,int attempt,Instant lease,String token,boolean eligible,Long recipientId){this.id=id;this.logId=logId;this.attempt=attempt;this.lease=lease;this.token=token;this.eligible=eligible;this.recipientId=recipientId;}
+    }
+    private final LlNotificationRepository notifications;private final LlDeveloperRepository developers;
+    private final ProcessingProperties properties;private final TransactionTemplate tx;
+    public NotificationDeliveryService(LlNotificationRepository notifications,LlDeveloperRepository developers,ProcessingProperties properties,PlatformTransactionManager manager){
+        this.notifications=notifications;this.developers=developers;this.properties=properties;
+        tx=new TransactionTemplate(manager);tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+    public Optional<Delivery> claimNext(){
+        return tx.execute(status->{
+            Instant now=AnalysisQueueService.now();
+            for(LlNotification candidate:notifications.findPushClaimable(now,PageRequest.of(0,10))){
+                if(candidate.getCountPush()>=properties.getPush().getMaxAttempts()){notifications.retireExhaustedPush(candidate.getId(),now,properties.getPush().getMaxAttempts());continue;}
+                Instant expires=now.plusSeconds(properties.getPush().getLeaseSeconds());
+                if(notifications.claimPush(candidate.getId(),now,expires,properties.getPush().getMaxAttempts())!=1)continue;
+                LlNotification notification=notifications.findById(candidate.getId()).orElseThrow(()->new IllegalStateException("CLAIMED_NOTIFICATION_MISSING"));
+                Optional<LlDeveloper> developer=developers.findById(notification.getIdDeveloper());
+                String token=developer.isPresent()?developer.get().getFcmToken():null;
+                boolean eligible=developer.isPresent()&&Integer.valueOf(1).equals(developer.get().getStatus())&&token!=null&&!token.trim().isEmpty();
+                return Optional.of(new Delivery(notification.getId(),notification.getIdLog(),notification.getCountPush(),expires,token,eligible,notification.getIdDeveloper()));
+            }return Optional.empty();
+        });
+    }
+    public boolean sent(Delivery delivery){return finish(delivery,"SENT",AnalysisQueueService.now(),null,0);}
+    public boolean skipped(Delivery delivery){return finish(delivery,"SKIPPED",null,"DEVICE_OR_ACCOUNT_NOT_AVAILABLE",0);}
+    public boolean failed(Delivery delivery,ProcessingFailure error){
+        if("FCM_DEVICE_UNREGISTERED".equals(error.getMessage()))return finish(delivery,"SKIPPED",null,error.getMessage(),0);
+        boolean dead=error.isPermanent()||delivery.attempt>=properties.getPush().getMaxAttempts();
+        long delay=Math.min(3600L,(long)properties.getPush().getRetryDelaySeconds()*(1L<<Math.min(10,Math.max(0,delivery.attempt-1))));
+        return finish(delivery,dead?"FAILED":"PENDING",null,error.getMessage(),Math.max(delay,error.getRetryAfterSeconds()));
+    }
+    private boolean finish(Delivery delivery,String state,Instant sent,String error,long delay){
+        return Boolean.TRUE.equals(tx.execute(status->{Instant now=AnalysisQueueService.now();
+            return notifications.finishPush(delivery.id,delivery.attempt,delivery.lease,state,now.plusSeconds(delay),sent,error,now)==1;
+        }));
+    }
+}

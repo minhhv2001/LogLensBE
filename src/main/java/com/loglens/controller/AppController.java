@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@org.springframework.web.bind.annotation.RequestMapping({"", "/v1"})
 public class AppController {
 
     private final AppService appService;
@@ -19,7 +20,7 @@ public class AppController {
         this.appService = appService;
     }
 
-    @GetMapping({"/", "/api/v1/info"})
+    @GetMapping({"/", "/info", "/api/v1/info"})
     public AppInfoResponse info() {
         return appService.getInfo();
     }

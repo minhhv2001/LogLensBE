@@ -166,6 +166,16 @@ public class LlErrorLog extends BaseEntity {
     private Long modifiedEpochMs;
 
 
+    /** Nhận diện cùng lỗi theo ngữ cảnh và code; khác KEY_HASH của payload nguyên vẹn. */
+    @Column(name="FINGERPRINT",length=64) private String fingerprint;
+    /** Tổng số eventId khác nhau đã nhận cho sự cố này; retry không tăng. */
+    @Column(name="OCCURRENCE_COUNT",nullable=false,precision=19,scale=0) private Long occurrenceCount=1L;
+    @Column(name="LAST_OCCURRED_DATE") private Instant lastOccurredDate;
+    @Column(name="LAST_RECEIVED_DATE") private Instant lastReceivedDate;
+    @Column(name="DEDUPE_UNTIL_DATE") private Instant dedupeUntilDate;
+    /** yyyy-MM của thời điểm nguồn theo múi giờ thống kê; không gộp xuyên tháng. */
+    @Column(name="DEDUPE_PERIOD",length=7) private String dedupePeriod;
+
     public static final String ENV_TEST = "TEST";
     public static final String ENV_STAGING = "STAGING";
     public static final String ENV_PRODUCTION = "PRODUCTION";

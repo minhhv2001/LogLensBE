@@ -85,4 +85,22 @@ public class LlDeveloper extends BaseEntity {
     /** Ngày đăng nhập gần nhất (UTC) */
     @Column(name = "LOGIN_DATE")
     private Instant loginDate;
+
+    @Column(name="PASSWORD_CHANGED_DATE")
+    private Instant passwordChangedDate;
+    /** Tăng để thu hồi toàn bộ token cũ khi đổi mật khẩu/đăng xuất */
+    @Column(name="AUTH_VERSION",nullable=false,precision=11,scale=0)
+    private Long authVersion=0L;
+    @Column(name="EMAIL_VERIFIED_DATE")
+    private Instant emailVerifiedDate;
+    @JsonIgnore @Column(name="OTP_HASH",length=255)
+    private String otpHash;
+    @JsonIgnore @Column(name="OTP_PURPOSE",length=50)
+    private String otpPurpose;
+    @JsonIgnore @Column(name="OTP_EXPIRED_DATE")
+    private Instant otpExpiredDate;
+    @JsonIgnore @Column(name="OTP_ATTEMPTS",nullable=false,precision=4,scale=0)
+    private Integer otpAttempts=0;
+    @JsonIgnore @Column(name="OTP_SENT_DATE")
+    private Instant otpSentDate;
 }

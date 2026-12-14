@@ -54,7 +54,7 @@ public class LlNotification extends BaseEntity {
     @Column(name = "CONTENT", nullable = false, columnDefinition = "CLOB")
     private String content;
 
-    /** Ngày Dev đọc thông báo (UTC); NULL là chưa đọc */
+    /** Thời điểm Dev xem lần đầu (UTC); NULL là chưa xem. Dùng chung cho tài khoản. */
     @Column(name = "READ_DATE")
     private Instant readDate;
 

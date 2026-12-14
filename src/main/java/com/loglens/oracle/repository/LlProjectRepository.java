@@ -8,7 +8,11 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface LlProjectRepository extends JpaRepository<LlProject, Long> {
-    Optional<LlProject> findByCodeProject(String codeProject);
+    @org.springframework.data.jpa.repository.Lock(javax.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select p from LlProject p where p.codeProject=:code and p.environment=:environment")
+    Optional<LlProject> lockByCodeProject(@org.springframework.data.repository.query.Param("code")String code,@org.springframework.data.repository.query.Param("environment")String environment);
+    List<LlProject> findByCodeProject(String codeProject);
+    Optional<LlProject> findByCodeProjectAndEnvironment(String codeProject,String environment);
     boolean existsByCodeProject(String codeProject);
     List<LlProject> findByStatusOrderByCodeProjectAsc(Integer status);
 }

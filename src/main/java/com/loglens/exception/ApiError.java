@@ -12,16 +12,26 @@ public class ApiError {
     private final String error;
     private final String message;
     private final String path;
+    private final String code;
     private final Map<String, String> fieldErrors;
 
     public ApiError(int status, String error, String message, String path,
                     Map<String, String> fieldErrors) {
+        this(status, error, message, path, fieldErrors, null);
+    }
+
+    public ApiError(int status, String error, String message, String path,
+                    Map<String, String> fieldErrors, String code) {
+        this.code = code;
         this.status = status;
         this.error = error;
         this.message = message;
         this.path = path;
         this.fieldErrors = Collections.unmodifiableMap(new LinkedHashMap<String, String>(fieldErrors));
     }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public String getCode() { return code; }
 
     public String getTimestamp() {
         return timestamp;

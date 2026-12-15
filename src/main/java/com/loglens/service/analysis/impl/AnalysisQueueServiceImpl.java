@@ -88,19 +88,19 @@ public class AnalysisQueueServiceImpl implements AnalysisQueueService {
                 if (jobs.claim(candidate.getId(), workerId, token, now, expires) != 1) continue;
                 LlAnalysisJob job = jobs.findById(candidate.getId())
                         .orElseThrow(() -> new IllegalStateException("CLAIMED_JOB_MISSING"));
-                Optional<LlErrorLog> log = errors.findById(job.getIdLog());
-                if (!log.isPresent()) {
+                Optional<LlErrorLog> sourceLog = errors.findById(job.getIdLog());
+                if (!sourceLog.isPresent()) {
                     job.setStatus(LlAnalysisJob.DEAD);
                     job.setLastError("SOURCE_LOG_MISSING");
                     job.setFinishedDate(now);
                     clearLease(job);
                     jobs.saveAndFlush(job);
-                    AnalysisQueueService.log.error("ANALYSIS_SOURCE_MISSING jobId={} logId={}", job.getId(),
+                    log.error("ANALYSIS_SOURCE_MISSING jobId={} logId={}", job.getId(),
                             job.getIdLog());
                     continue;
                 }
                 return Optional.of(
-                        new AnalysisClaim(job.getId(), token, log.get(), analyses.existsByIdLog(job.getIdLog())));
+                        new AnalysisClaim(job.getId(), token, sourceLog.get(), analyses.existsByIdLog(job.getIdLog())));
             }
             return Optional.empty();
         });

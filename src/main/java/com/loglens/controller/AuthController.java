@@ -60,14 +60,14 @@ public class AuthController {
         public String newPassword;
     }
 
-    public static class Email {
+    public static class EmailRequest {
         @NotBlank
         @Email
         @Size(max = 255)
         public String email;
     }
 
-    public static class ResetPassword extends Email {
+    public static class ResetPassword extends EmailRequest {
         @NotBlank
         @Pattern(regexp = "[0-9]{6}")
         public String code;
@@ -139,7 +139,7 @@ public class AuthController {
     }
 
     @PostMapping("/auth/password/forgot")
-    public ResponseEntity<ObjectNode> forgot(@Valid @RequestBody Email body, HttpServletRequest request) {
+    public ResponseEntity<ObjectNode> forgot(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
         log.info("API_FORGOT_PASSWORD");
         service.forgot(body.email, request.getRemoteAddr());
         return ResponseEntity.accepted().body(message(

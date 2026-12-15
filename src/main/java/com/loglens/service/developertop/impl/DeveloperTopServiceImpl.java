@@ -4,6 +4,7 @@ import com.loglens.config.exception.IngestException;
 import com.loglens.oracle.dao.DeveloperTopDao;
 import com.loglens.oracle.entity.LlErrorLog;
 import com.loglens.service.developertop.DeveloperTopService;
+import com.loglens.service.ingest.CodeAuthorResolver;
 import com.loglens.service.developertop.model.response.DeveloperTopResponse;
 import com.loglens.service.developertop.model.response.DeveloperTopResponse.Entry;
 import lombok.extern.log4j.Log4j2;
@@ -51,6 +52,13 @@ public class DeveloperTopServiceImpl implements DeveloperTopService {
             code = safe(row[1]);
             name = safe(row[3]);
             active = Integer.valueOf(1).equals(row[5]);
+        }
+
+        Rank(String email) {
+            id = null;
+            code = email;
+            name = email;
+            active = true;
         }
 
         long value(String metric) {
@@ -102,13 +110,15 @@ public class DeveloperTopServiceImpl implements DeveloperTopService {
         }
         Instant since = from.atStartOfDay(zone).toInstant(), until = to.plusDays(1).atStartOfDay(zone).toInstant();
         Map<Long, Rank> catalog = new HashMap<>();
+        Map<String, Rank> emailRanks = new HashMap<>();
         Map<String, Set<Long>> aliases = new HashMap<>();
         for (Object[] row : dao.catalog()) {
             Rank dev = new Rank(row);
             catalog.put(dev.id, dev);
-            for (int field : new int[]{1, 2, 3, 4}) {
-                String alias = alias(safe(row[field]));
-                if (!alias.isEmpty()) aliases.computeIfAbsent(alias, key -> new HashSet<>()).add(dev.id);
+            String emails = safe(row[4]) + ";" + (row.length > 6 ? safe(row[6]) : "");
+            for (String value : emails.split("[;,\\s]+")) {
+                String email = CodeAuthorResolver.email(value);
+                if (email != null) aliases.computeIfAbsent(alias(email), key -> new HashSet<>()).add(dev.id);
             }
         }
         long unknownIncidents = 0, unknownOccurrences = 0, legacy = 0;
@@ -119,6 +129,8 @@ public class DeveloperTopServiceImpl implements DeveloperTopService {
                 if (matches != null && matches.size() == 1) id = matches.iterator().next();
             }
             Rank dev = catalog.get(id);
+            String email = CodeAuthorResolver.email(safe(row[1]));
+            if (dev == null && email != null) dev = emailRanks.computeIfAbsent(email, Rank::new);
             long incidents = number(row[2]), occurrences = number(row[3]);
             legacy += number(row[5]);
             if (dev == null) {
@@ -134,21 +146,26 @@ public class DeveloperTopServiceImpl implements DeveloperTopService {
         List<Rank> ranks = new ArrayList<>();
         long attributedIncidents = 0, attributedOccurrences = 0;
         int participating = 0;
-        for (Rank dev : catalog.values()) {
+        List<Rank> identities = new ArrayList<>(catalog.values());
+        identities.addAll(emailRanks.values());
+        for (Rank dev : identities) {
             attributedIncidents += dev.incidents;
             attributedOccurrences += dev.occurrences;
             if (dev.incidents > 0) participating++;
             if (dev.active || dev.incidents > 0) ranks.add(dev);
         }
         ranks.sort(Comparator.<Rank>comparingLong(dev -> dev.value(metric)).reversed().thenComparing(dev -> dev.name)
-                .thenComparing(dev -> dev.id));
+                .thenComparing(dev -> dev.code).thenComparing(dev -> dev.id, Comparator.nullsLast(Comparator.naturalOrder())));
         List<Long> ids = new ArrayList<>();
-        for (int i = 0; i < Math.min(limit, ranks.size()); i++) ids.add(ranks.get(i).id);
+        int shown = Math.min(limit, ranks.size());
+        for (int i = 0; i < shown; i++) {
+            if (ranks.get(i).id != null) ids.add(ranks.get(i).id);
+        }
         Map<Long, String> images = dao.avatars(ids);
         List<Entry> entries = new ArrayList<>();
         int rank = 0;
         long previous = -1;
-        for (int i = 0; i < ids.size(); i++) {
+        for (int i = 0; i < shown; i++) {
             Rank dev = ranks.get(i);
             long value = dev.value(metric);
             if (value != previous) {

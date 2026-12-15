@@ -15,6 +15,9 @@ import java.util.Optional;
 
 @Repository
 public interface LlDeveloperRepository extends JpaRepository<LlDeveloper, Long> {
+    @Query("select d.id,d.nameDeveloper,d.email,d.gitEmails from LlDeveloper d")
+    List<Object[]> findCodeAuthorIdentities();
+
     Page<LlDeveloper> findByStatusOrderByIdAsc(Integer status,
             Pageable pageable);
 

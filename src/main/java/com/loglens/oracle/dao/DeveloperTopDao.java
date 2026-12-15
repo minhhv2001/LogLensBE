@@ -21,7 +21,7 @@ public class DeveloperTopDao {
     public List<Object[]> catalog() {
         // Projection excludes password, tokens, OTP and avatar CLOBs.
         List<Object[]> rows = em.createQuery(
-                "select d.id,d.codeDeveloper,d.username,d.nameDeveloper,d.email,d.status from LlDeveloper d",
+                "select d.id,d.codeDeveloper,d.username,d.nameDeveloper,d.email,d.status,d.gitEmails from LlDeveloper d",
                 Object[].class).setMaxResults(10001).getResultList();
         if (rows.size() > 10000) throw new DataRetrievalFailureException("DEVELOPER_TOP_CATALOG_LIMIT");
         return rows;

@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Email;
 import javax.validation.constraints.Size;
 
 /**
@@ -38,6 +39,9 @@ public class ErrorIngestRequest {
     private String functionName;
     @Size(max = 500, message = "codeAuthor tối đa 500 ký tự")
     private String codeAuthor;
+    @Email(message = "codeAuthorEmail phải là email hợp lệ")
+    @Size(max = 254, message = "codeAuthorEmail tối đa 254 ký tự")
+    private String codeAuthorEmail;
     @Size(max = 1000000, message = "message tối đa 1.000.000 ký tự")
     private String message;
     @Size(max = 255, message = "host tối đa 255 ký tự")

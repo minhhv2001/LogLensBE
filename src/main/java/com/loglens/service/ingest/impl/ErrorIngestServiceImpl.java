@@ -14,6 +14,7 @@ import com.loglens.oracle.repository.LlProjectRepository;
 import com.loglens.service.incident.SpikeAlertService;
 import com.loglens.service.ingest.ErrorIngestService;
 import com.loglens.service.ingest.ErrorPayloadNormalizer;
+import com.loglens.service.ingest.CodeAuthorResolver;
 import com.loglens.service.ingest.model.request.ErrorIngestRequest;
 import com.loglens.service.ingest.model.response.ErrorIngestResponse;
 import com.loglens.service.notification.IncidentNotificationPublisher;
@@ -49,6 +50,8 @@ public class ErrorIngestServiceImpl implements ErrorIngestService {
     private IncidentNotificationPublisher notificationPublisher;
     @Autowired
     private SpikeAlertService spikeAlerts;
+    @Autowired
+    private CodeAuthorResolver codeAuthors;
     private final ErrorIngestDao dao;
     @Value("${loglens.ingest.dedupe-window-seconds:86400}")
     private long windowSeconds = 86400;
@@ -144,6 +147,7 @@ public class ErrorIngestServiceImpl implements ErrorIngestService {
         incoming.setOccurrenceCount(1L);
         incoming.setLastOccurredDate(incoming.getOccurredDate());
         incoming.setLastReceivedDate(now);
+        codeAuthors.resolve(incoming);
         LlErrorLog stored = errors.saveAndFlush(incoming);
         LlAnalysisJob job = new LlAnalysisJob();
         job.setIdLog(stored.getId());

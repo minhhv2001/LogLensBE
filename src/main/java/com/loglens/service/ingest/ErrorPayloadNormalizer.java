@@ -90,6 +90,17 @@ public class ErrorPayloadNormalizer {
         log.setNameFile(facts.getFileName());
         log.setLineNumber(facts.getLineNumber());
         ObjectNode context = input.getContext() == null ? null : (ObjectNode) sanitize(input.getContext(), 0);
+        String authorEmail = CodeAuthorResolver.email(input.getCodeAuthorEmail());
+        if (authorEmail == null) authorEmail = CodeAuthorResolver.email(input.getCodeAuthor());
+        if (authorEmail != null) {
+            if (context == null) context = mapper.createObjectNode();
+            context.put("codeAuthorEmail", authorEmail);
+            log.setNameCodeAuthor(authorEmail);
+            log.setSourceCodeAuthor("GIT_BLAME".equals(context.path("authorSource").asText())
+                    ? "GIT_EMAIL" : "PRODUCER_EMAIL");
+        } else if (context != null) {
+            context.remove("codeAuthorEmail");
+        }
         log.setInfoContext(context == null ? null : context.toString());
         log.setStatus(LlErrorLog.STATUS_NEW);
         log.setIsSimulated(0);

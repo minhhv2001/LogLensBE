@@ -71,6 +71,12 @@ public class LlDeveloper extends BaseEntity {
     private String email;
 
     /**
+     * Các email dùng để commit Git, phân cách bằng dấu chấm phẩy
+     */
+    @Column(name = "GIT_EMAILS", length = 1000)
+    private String gitEmails;
+
+    /**
      * Số điện thoại Dev
      */
     @Column(name = "PHONE_NUMBER", length = 20)

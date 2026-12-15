@@ -29,3 +29,6 @@ config/*-local.properties
 
 # Runtime rolling logs and compressed archives
 logs/
+
+# Maven deployment output
+/deployment/

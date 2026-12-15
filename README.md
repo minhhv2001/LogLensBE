@@ -2,7 +2,7 @@
 
 Spring Boot2.7.18, Java8, Maven, Oracle12c+. Backend lưu exception và hàng đợi trước khi AI chạy; app luôn xem được log dù AI tắt/hết quota/lỗi. Không có demo runtime hoặc chẩn đoán giả.
 
-Base URL mặc định http://localhost:1703/loglens/api/v1. Các controller giữ alias /loglens/api cũ. Máy chạy GPG và LogLens cùng lúc phải dùng hai cổng khác nhau. File private application.properties không được đọc/sửa ở lượt này và không đóng gói JAR. Cấu hình công khai trong src/main/resources/application.properties.example.
+Base URL mặc định http://localhost:1703/loglens/api/v1. Các controller giữ alias /loglens/api cũ. Máy chạy GPG và LogLens cùng lúc phải dùng hai cổng khác nhau. File private application.properties không được đọc/sửa ở lượt này và không đóng gói JAR. Cấu hình công khai trong src/deployment/resource/application.properties.
 
 ## SQL do người vận hành tự chạy
 
@@ -94,3 +94,9 @@ OTP được gửi cách nhau tối thiểu 60 giây trên cùng tài khoản, d
 
 
 PUT /developers/me nhận name, phoneNumber và email (tùy chọn cho client cũ). Đổi email kiểm tra hợp lệ và trùng; xóa EMAIL_VERIFIED_DATE/OTP cũ, tăng AUTH_VERSION và trả thêm session mới với thời điểm hết hạn cũ. App phải thay session bằng dữ liệu đó. Không thêm cột. Người vận hành tự chạy database/developer_email_unique.sql để chặn email trùng kể cả cập nhật đồng thời; assistant không thực hiện SQL trên Oracle.
+
+## Đóng gói deployment
+
+Chạy `mvn -Dmaven.test.skip=true clean package` để tạo `deployment/lib/application.jar`, các thư viện runtime trong `deployment/lib`, tài nguyên/config trong `deployment/resource` và `deployment/run.sh`. Không chạy ứng dụng hay SQL trong bước build.
+
+Đưa thư mục deployment lên Ubuntu, điền cấu hình ở `resource/application.properties`, đặt Firebase service account trong `secrets/firebase-service-account.json` rồi chạy `bash run.sh`. Cấu hình DB trong bản mẫu để trống; file cấu hình riêng trên máy không được đọc/copy vào gói build. Ảnh được lưu ở `data/incident-images` theo working directory deployment.

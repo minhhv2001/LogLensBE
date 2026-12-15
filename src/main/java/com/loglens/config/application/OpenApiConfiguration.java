@@ -17,7 +17,6 @@ import java.util.Collections;
 @Configuration
 public class OpenApiConfiguration {
     private static final String BEARER = "DeveloperJWT";
-    private static final String INGEST_KEY = "LogLensIngestKey";
     private static final String DEVICE_HEADER = "X-Device-Id";
 
     @Bean
@@ -27,15 +26,11 @@ public class OpenApiConfiguration {
                         .description("API nhận exception, phân tích AI, sự cố, thống kê và thông báo. "
                                 + "Đăng nhập bằng /v1/auth/login, sau đó dán accessToken vào Authorize → DeveloperJWT. "
                                 + "Dùng cùng X-Device-Id khi đăng nhập và gọi API. "
-                                + "API nhận log dùng Authorize → LogLensIngestKey."))
+                                + "API nhận log /v1/logs dùng POST JSON, không yêu cầu khóa API."))
                 .components(new Components()
                         .addSecuritySchemes(BEARER, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")
-                                .description("Nhập accessToken nhận từ API đăng nhập, không thêm tiền tố Bearer."))
-                        .addSecuritySchemes(INGEST_KEY, new SecurityScheme()
-                                .type(SecurityScheme.Type.APIKEY).in(SecurityScheme.In.HEADER)
-                                .name("X-LogLens-Key")
-                                .description("Khóa nhận log được cấu hình tại backend; không dùng mật khẩu Dev.")));
+                                .description("Nhập accessToken nhận từ API đăng nhập, không thêm tiền tố Bearer.")));
     }
 
     @Bean
@@ -50,7 +45,7 @@ public class OpenApiConfiguration {
 
     private void configureOperation(String path, Operation operation) {
         if ("/v1/logs".equals(path)) {
-            operation.setSecurity(Collections.singletonList(new SecurityRequirement().addList(INGEST_KEY)));
+            operation.setSecurity(Collections.emptyList());
             return;
         }
         boolean login = "/v1/auth/login".equals(path);

@@ -1,6 +1,5 @@
 package com.loglens.controller;
 
-import com.loglens.config.authentication.IngestAuthorizer;
 import com.loglens.service.ingest.ErrorIngestService;
 import com.loglens.service.ingest.model.request.ErrorIngestRequest;
 import com.loglens.service.ingest.model.response.ErrorIngestResponse;
@@ -13,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
 
 @RestController
@@ -21,18 +19,14 @@ import javax.validation.Valid;
 @Log4j2
 public class ErrorIngestController {
     private final ErrorIngestService service;
-    private final IngestAuthorizer authorizer;
 
-    public ErrorIngestController(ErrorIngestService service, IngestAuthorizer authorizer) {
+    public ErrorIngestController(ErrorIngestService service) {
         this.service = service;
-        this.authorizer = authorizer;
     }
 
     @PostMapping(value = "/logs", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ErrorIngestResponse> receive(@Valid @RequestBody ErrorIngestRequest message,
-            HttpServletRequest request) {
+    public ResponseEntity<ErrorIngestResponse> receive(@Valid @RequestBody ErrorIngestRequest message) {
         log.info("API_RECEIVE_EXCEPTION stackLength={}", message.getStackTrace().length());
-        authorizer.check(request);
         ErrorIngestResponse result = service.accept(message);
         return ResponseEntity.status(result.isDuplicate() ? HttpStatus.OK : HttpStatus.ACCEPTED).body(result);
     }

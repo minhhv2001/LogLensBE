@@ -28,7 +28,7 @@ POST /developers chỉ ADMIN, body username/name/code/email, mật khẩu khởi
 
 ## Nhận log và chống trùng
 
-POST /logs dùng X-LogLens-Key từ LOGLENS_INGEST_API_KEY, khác JWT Dev. Body eventId,project,environment(TEST/STAGING/PRODUCTION),occurredAt ISO8601 có timezone,stackTrace; tùy chọn functionName,codeAuthor,message,host,release,traceId,requestPath,context. Cặp project+environment phải đăng ký trước. Che bí mật, lấy code từ stack chứ không để AI tự tạo, tối đa2MiBJSON/1triệukýtựstack.
+POST /logs nhận JSON từ các service nội bộ, không yêu cầu khóa API hoặc JWT. Body eventId,project,environment(TEST/STAGING/PRODUCTION),occurredAt ISO8601 có timezone,stackTrace; tùy chọn functionName,codeAuthor,codeAuthorEmail,message,host,release,traceId,requestPath,context. Cặp project+environment phải đăng ký trước. Che bí mật, lấy code từ stack chứ không để AI tự tạo, tối đa2MiBJSON/1triệukýtựstack. Các API dành cho Dev tiếp tục dùng JWT.
 
 Cùng eventId+payload →200 duplicate=true, không tăng đếm; đổi payload cùng ID →409. Event mới cùng fingerprint đang mở STATUS1/2 trong hạn gom →202 aggregated=true,cùnglogId/job, chỉ tăng occurrences và thời gian gần nhất. Mặc định24h im lặng,gia hạn khi lặp. Đã xử lý,hết hạn,khác release hoặc sang tháng nguồn →sự cố mới. Không gộp xuyên tháng để thống kê tháng vẫn giữ đủ lượt. Log CLOB giữ mẫu đầu, raw sampleOccurredAt riêng với lastOccurredAt.
 

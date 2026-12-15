@@ -1,18 +1,20 @@
 package com.loglens.oracle.repository;
 
 import com.loglens.oracle.entity.LlAnalysisJob;
-import java.time.Instant;
-import java.util.Optional;
-import javax.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import javax.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Optional;
 
 @Repository
 public interface LlAnalysisJobRepository extends JpaRepository<LlAnalysisJob, Long> {
@@ -29,15 +31,15 @@ public interface LlAnalysisJobRepository extends JpaRepository<LlAnalysisJob, Lo
             + " order by j.readyDate asc, j.id asc")
     Page<LlAnalysisJob> findClaimable(@Param("now") Instant now, Pageable pageable);
 
-    @org.springframework.data.jpa.repository.Modifying(clearAutomatically=true,flushAutomatically=true)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Transactional(propagation = Propagation.MANDATORY)
     @Query("update LlAnalysisJob j set j.status='PROCESSING', j.countAttempt=j.countAttempt+1,"
             + " j.lockedBy=:worker, j.lockToken=:token, j.lockedDate=:now, j.lockExpiredDate=:expires,"
             + " j.modifiedDate=:now where j.id=:id and j.countAttempt < j.maxAttempt"
             + " and ((j.status in ('PENDING','RETRY_WAIT') and j.readyDate <= :now)"
             + " or (j.status='PROCESSING' and (j.lockExpiredDate is null or j.lockExpiredDate <= :now)))")
-    int claim(@Param("id") Long id,@Param("worker") String worker,@Param("token") String token,
-            @Param("now") Instant now,@Param("expires") Instant expires);
+    int claim(@Param("id") Long id, @Param("worker") String worker, @Param("token") String token,
+            @Param("now") Instant now, @Param("expires") Instant expires);
 
     // Completion/fencing: an outer service transaction must own the lock until commit.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

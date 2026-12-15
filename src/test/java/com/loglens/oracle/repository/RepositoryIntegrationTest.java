@@ -1,28 +1,18 @@
 package com.loglens.oracle.repository;
 
-import com.loglens.oracle.entity.LlAiAnalysis;
-import com.loglens.dto.DashboardSummary;
 import com.loglens.oracle.dao.LlErrorLogDao;
-import org.springframework.context.annotation.Import;
+import com.loglens.oracle.entity.LlAiAnalysis;
 import com.loglens.oracle.entity.LlAnalysisJob;
 import com.loglens.oracle.entity.LlDeveloper;
 import com.loglens.oracle.entity.LlErrorLog;
 import com.loglens.oracle.entity.LlNotification;
 import com.loglens.oracle.entity.LlProject;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Calendar;
-import java.util.Collections;
-import java.util.Locale;
-import java.util.TimeZone;
-import java.util.UUID;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
-import javax.persistence.OptimisticLockException;
+import com.loglens.service.dashboard.model.object.DashboardSummary;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +20,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import javax.persistence.EntityManager;
+import javax.persistence.EntityManagerFactory;
+import javax.persistence.OptimisticLockException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -38,16 +40,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class RepositoryIntegrationTest {
-    @Autowired private LlErrorLogDao errorLogDao;
-    @Autowired private LlProjectRepository projects;
-    @Autowired private LlDeveloperRepository developers;
-    @Autowired private LlErrorLogRepository errors;
-    @Autowired private LlAnalysisJobRepository jobs;
-    @Autowired private LlAiAnalysisRepository analyses;
-    @Autowired private LlNotificationRepository notifications;
-    @Autowired private EntityManager entityManager;
-    @Autowired private EntityManagerFactory entityManagerFactory;
-    @Autowired private JdbcTemplate jdbc;
+    @Autowired
+    private LlErrorLogDao errorLogDao;
+    @Autowired
+    private LlProjectRepository projects;
+    @Autowired
+    private LlDeveloperRepository developers;
+    @Autowired
+    private LlErrorLogRepository errors;
+    @Autowired
+    private LlAnalysisJobRepository jobs;
+    @Autowired
+    private LlAiAnalysisRepository analyses;
+    @Autowired
+    private LlNotificationRepository notifications;
+    @Autowired
+    private EntityManager entityManager;
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void allSixRepositoriesRoundTripDefaultsSequencesAndLongVietnameseClobs() {
@@ -128,7 +140,8 @@ class RepositoryIntegrationTest {
         assertThat(notifications.countByIdDeveloperAndReadDateIsNull(owner.getId())).isEqualTo(1);
         assertThat(notifications.markAsRead(notification.getId(), other.getId(), firstRead)).isZero();
         assertThat(notifications.markAsRead(notification.getId(), owner.getId(), firstRead)).isEqualTo(1);
-        assertThat(notifications.markAsRead(notification.getId(), owner.getId(), firstRead.plusSeconds(10))).isEqualTo(1);
+        assertThat(notifications.markAsRead(notification.getId(), owner.getId(), firstRead.plusSeconds(10))).isEqualTo(
+                1);
         assertThat(notifications.findById(notification.getId()).get().getReadDate()).isEqualTo(firstRead);
         assertThat(notifications.countByIdDeveloperAndReadDateIsNull(owner.getId())).isZero();
     }
@@ -141,7 +154,8 @@ class RepositoryIntegrationTest {
             Instant expected = Instant.parse("2026-12-11T02:00:00.123456Z");
             LlErrorLog log = errors.saveAndFlush(log(project(), "timezone", expected, expected));
             Instant raw = jdbc.queryForObject("SELECT OCCURRED_DATE FROM LL_ERROR_LOG WHERE ID = ?",
-                    (rs, row) -> rs.getTimestamp(1, Calendar.getInstance(TimeZone.getTimeZone("UTC"))).toInstant(), log.getId());
+                    (rs, row) -> rs.getTimestamp(1, Calendar.getInstance(TimeZone.getTimeZone("UTC"))).toInstant(),
+                    log.getId());
             assertThat(raw).isEqualTo(expected);
             entityManager.clear();
             assertThat(errors.findById(log.getId()).get().getOccurredDate()).isEqualTo(expected);
@@ -184,7 +198,6 @@ class RepositoryIntegrationTest {
         }
     }
 
-
     @Test
     void developerAcceptsThenCompletesTheSameErrorWithANote() {
         LlDeveloper developer = developer();
@@ -217,7 +230,6 @@ class RepositoryIntegrationTest {
         assertThat(stored.getNoteResolution()).isEqualTo("Đã bổ sung kiểm tra null và kiểm thử lại chức năng");
         assertThat(stored.getVersionNo()).isEqualTo(3L);
     }
-
 
     @Test
     void dashboardFiltersOneProjectAcrossEnvironmentsAndCountsUnknownWithoutInventingSeverity() {
@@ -261,10 +273,13 @@ class RepositoryIntegrationTest {
         assertThat(errorLogDao.dashboard(project.getId(), "STAGING", from, to).getTotalErrors()).isEqualTo(1);
         assertThat(errorLogDao.dashboard(project.getId(), "TEST", from, to).getTotalErrors()).isEqualTo(1);
         assertThat(errorLogDao.dashboard(project().getId(), null, null, null).getTotalErrors()).isZero();
-        assertThat(errorLogDao.search(project.getId(), null, "PRO", "HIGH", from, to, PageRequest.of(0, 1)).getContent())
+        assertThat(
+                errorLogDao.search(project.getId(), null, "PRO", "HIGH", from, to, PageRequest.of(0, 1)).getContent())
                 .extracting(LlErrorLog::getId).containsExactly(high.getId());
-        assertThat(errorLogDao.search(project.getId(), null, "PRODUCTION", "UNKNOWN", from, to, PageRequest.of(0, 1)).getTotalElements()).isEqualTo(2);
-        assertThat(errorLogDao.searchAnalyzed(project.getId(), null, "PRODUCTION", "UNKNOWN", from, to, PageRequest.of(0, 1)).getTotalElements()).isEqualTo(1);
+        assertThat(errorLogDao.search(project.getId(), null, "PRODUCTION", "UNKNOWN", from, to, PageRequest.of(0, 1))
+                .getTotalElements()).isEqualTo(2);
+        assertThat(errorLogDao.searchAnalyzed(project.getId(), null, "PRODUCTION", "UNKNOWN", from, to,
+                PageRequest.of(0, 1)).getTotalElements()).isEqualTo(1);
         LlAiAnalysis result = analyses.findByIdLog(critical.getId()).get();
         assertThat(result.getSeverityReason()).isEqualTo("Đánh giá dựa trên ảnh hưởng ghi trong log");
     }
@@ -287,7 +302,8 @@ class RepositoryIntegrationTest {
         assertThatThrownBy(() -> result.setSeverity("INVALID")).isInstanceOf(IllegalArgumentException.class);
     }
 
-    private LlErrorLog classified(LlProject project, String code, String environment, String severity, Instant occurred) {
+    private LlErrorLog classified(LlProject project, String code, String environment, String severity,
+            Instant occurred) {
         LlErrorLog value = log(project, code, occurred, occurred);
         value.setEnvironment(environment);
         errors.saveAndFlush(value);

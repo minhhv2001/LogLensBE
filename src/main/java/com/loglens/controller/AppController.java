@@ -1,21 +1,20 @@
 package com.loglens.controller;
 
+import com.loglens.service.app.AppService;
+import com.loglens.service.app.model.request.EchoRequest;
+import com.loglens.service.app.model.response.AppInfoResponse;
+import com.loglens.service.app.model.response.EchoResponse;
 import lombok.extern.log4j.Log4j2;
-
-import com.loglens.dto.AppInfoResponse;
-import com.loglens.dto.EchoRequest;
-import com.loglens.dto.EchoResponse;
-import com.loglens.service.AppService;
-
-import javax.validation.Valid;
-
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.validation.Valid;
+
 @RestController
-@org.springframework.web.bind.annotation.RequestMapping({"", "/v1"})
+@RequestMapping({"", "/v1"})
 @Log4j2
 public class AppController {
 

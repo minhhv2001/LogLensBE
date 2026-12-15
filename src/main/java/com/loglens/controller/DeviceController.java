@@ -1,21 +1,26 @@
 package com.loglens.controller;
 
-import lombok.extern.log4j.Log4j2;
-
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.loglens.service.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loglens.config.authentication.DeveloperAuthorizer;
+import com.loglens.service.device.DeviceRegistrationService;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Pattern;
+import javax.validation.constraints.Size;
 import javax.validation.Valid;
-import javax.validation.constraints.*;
-
-import org.springframework.http.*;
-import org.springframework.web.bind.annotation.*;
 
 @RestController
-@org.springframework.web.bind.annotation.RequestMapping({"", "/v1"})
+@RequestMapping({"", "/v1"})
 @Log4j2
 public class DeviceController {
     private final DeveloperAuthorizer auth;

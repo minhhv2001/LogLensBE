@@ -2,13 +2,16 @@ package com.loglens.oracle.entity;
 
 import lombok.Getter;
 import lombok.Setter;
-import java.time.Instant;
+
 import javax.persistence.Column;
 import javax.persistence.MappedSuperclass;
 import javax.persistence.PrePersist;
 import javax.persistence.PreUpdate;
+import java.time.Instant;
 
-/** Audit timestamps are UTC, matching Oracle TIMESTAMP(6) columns. */
+/**
+ * Audit timestamps are UTC, matching Oracle TIMESTAMP(6) columns.
+ */
 @Getter
 @Setter
 @MappedSuperclass

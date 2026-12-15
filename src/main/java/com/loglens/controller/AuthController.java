@@ -1,21 +1,29 @@
 package com.loglens.controller;
 
-import lombok.extern.log4j.Log4j2;
-
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.loglens.service.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.loglens.config.authentication.DeveloperAuthorizer;
+import com.loglens.helper.DeviceIdentity;
+import com.loglens.oracle.entity.LlDeveloper;
+import com.loglens.service.auth.DeveloperAuthService;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.validation.constraints.Email;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Pattern;
+import javax.validation.constraints.Size;
 import javax.validation.Valid;
-import javax.validation.constraints.*;
-
-import org.springframework.http.*;
-import org.springframework.web.bind.annotation.*;
 
 @RestController
-@org.springframework.web.bind.annotation.RequestMapping({"", "/v1"})
+@RequestMapping({"", "/v1"})
 @Log4j2
 public class AuthController {
     private final DeveloperAuthorizer auth;
@@ -54,7 +62,7 @@ public class AuthController {
 
     public static class Email {
         @NotBlank
-        @javax.validation.constraints.Email
+        @Email
         @Size(max = 255)
         public String email;
     }
@@ -79,7 +87,7 @@ public class AuthController {
         @Size(max = 100)
         public String code;
         @NotBlank
-        @javax.validation.constraints.Email
+        @Email
         @Size(max = 255)
         public String email;
     }
@@ -87,7 +95,8 @@ public class AuthController {
     @PostMapping("/auth/login")
     public ObjectNode login(@Valid @RequestBody Login body, HttpServletRequest request) {
         log.info("API_LOGIN");
-        ObjectNode result = service.login(body.username, body.password, request.getRemoteAddr(), DeviceIdentity.from(request));
+        ObjectNode result = service.login(body.username, body.password, request.getRemoteAddr(),
+                DeviceIdentity.from(request));
         log.info("LOGIN_SUCCEEDED");
         return result;
     }
@@ -108,7 +117,8 @@ public class AuthController {
     @PostMapping("/auth/password/change")
     public ObjectNode change(@Valid @RequestBody ChangePassword body, HttpServletRequest request) {
         log.info("API_CHANGE_PASSWORD");
-        ObjectNode result = service.changePassword(auth.session(request), body.currentPassword, body.newPassword, body.code);
+        ObjectNode result = service.changePassword(auth.session(request), body.currentPassword, body.newPassword,
+                body.code);
         log.info("PASSWORD_CHANGE_COMMITTED");
         return result;
     }
@@ -132,7 +142,8 @@ public class AuthController {
     public ResponseEntity<ObjectNode> forgot(@Valid @RequestBody Email body, HttpServletRequest request) {
         log.info("API_FORGOT_PASSWORD");
         service.forgot(body.email, request.getRemoteAddr());
-        return ResponseEntity.accepted().body(message("Nếu email thuộc tài khoản đang hoạt động, bạn sẽ nhận mã đặt lại mật khẩu. Kiểm tra cả thư rác."));
+        return ResponseEntity.accepted().body(message(
+                "Nếu email thuộc tài khoản đang hoạt động, bạn sẽ nhận mã đặt lại mật khẩu. Kiểm tra cả thư rác."));
     }
 
     @PostMapping("/auth/password/reset")
@@ -154,7 +165,8 @@ public class AuthController {
     @PostMapping("/developers")
     public ResponseEntity<ObjectNode> create(@Valid @RequestBody CreateDeveloper body, HttpServletRequest request) {
         log.info("API_CREATE_DEVELOPER");
-        com.loglens.oracle.entity.LlDeveloper created = service.create(auth.session(request), body.username, body.name, body.code, body.email);
+        LlDeveloper created = service.create(auth.session(request), body.username, body.name,
+                body.code, body.email);
         log.info("DEVELOPER_CREATED targetDeveloperId={}", created.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(auth.profile(created));
     }

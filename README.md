@@ -99,4 +99,6 @@ PUT /developers/me nhận name, phoneNumber và email (tùy chọn cho client c�
 
 Chạy `mvn -Dmaven.test.skip=true clean package` để tạo `deployment/lib/application.jar`, các thư viện runtime trong `deployment/lib`, tài nguyên/config trong `deployment/resource` và `deployment/run.sh`. Không chạy ứng dụng hay SQL trong bước build.
 
-Đưa thư mục deployment lên Ubuntu, điền cấu hình ở `resource/application.properties`, đặt Firebase service account trong `secrets/firebase-service-account.json` rồi chạy `bash run.sh`. Cấu hình DB trong bản mẫu để trống; file cấu hình riêng trên máy không được đọc/copy vào gói build. Ảnh được lưu ở `data/incident-images` theo working directory deployment.
+Đưa thư mục deployment lên Ubuntu, điền cấu hình ở `resource/application.properties`, đặt Firebase service account trong `secrets/firebase-service-account.json` rồi chạy `bash run.sh start`. Cấu hình DB trong bản mẫu để trống; file cấu hình riêng trên máy không được đọc/copy vào gói build. Ảnh được lưu ở `data/incident-images` theo working directory deployment.
+
+Quản lý tiến trình: `bash run.sh start`, `bash run.sh stop`, `bash run.sh restart`, `bash run.sh status`. Log console ở `logs/console.log`, PID ở `loglens.pid`. Script tự lấy thư mục đặt nó làm BASE_DIR. Dùng `PORT=1704 bash run.sh start` nếu 1703 đã được GPG sử dụng; PORT trong script được truyền trực tiếp vào backend. Có thể đặt JAVA_HOME/JAVA_BIN và HEAP_SIZE theo server.

@@ -2,7 +2,7 @@
 
 Spring Boot2.7.18, Java8, Maven, Oracle12c+. Backend lưu exception và hàng đợi trước khi AI chạy; app luôn xem được log dù AI tắt/hết quota/lỗi. Không có demo runtime hoặc chẩn đoán giả.
 
-Base URL mặc định http://localhost:1703/loglens/api/v1. Các controller giữ alias /loglens/api cũ. Máy chạy GPG và LogLens cùng lúc phải dùng hai cổng khác nhau. File private application.properties không được đọc/sửa ở lượt này và không đóng gói JAR. Cấu hình công khai trong src/deployment/resource/application.properties.
+Base URL mặc định http://localhost:1702/loglens/api/v1. Các controller giữ alias /loglens/api cũ. Máy chạy GPG và LogLens cùng lúc phải dùng hai cổng khác nhau. File private application.properties không được đọc/sửa ở lượt này và không đóng gói JAR. Cấu hình công khai trong src/deployment/resource/application.properties.
 
 ## SQL do người vận hành tự chạy
 
@@ -101,4 +101,4 @@ Chạy `mvn -Dmaven.test.skip=true clean package` để tạo `deployment/lib/ap
 
 Đưa thư mục deployment lên Ubuntu, điền cấu hình ở `resource/application.properties`, đặt Firebase service account trong `secrets/firebase-service-account.json` rồi chạy `bash run.sh start`. Cấu hình DB trong bản mẫu để trống; file cấu hình riêng trên máy không được đọc/copy vào gói build. Ảnh được lưu ở `data/incident-images` theo working directory deployment.
 
-Quản lý tiến trình: `bash run.sh start`, `bash run.sh stop`, `bash run.sh restart`, `bash run.sh status`. Log console ở `logs/console.log`, PID ở `loglens.pid`. Script tự lấy thư mục đặt nó làm BASE_DIR. Dùng `PORT=1704 bash run.sh start` nếu 1703 đã được GPG sử dụng; PORT trong script được truyền trực tiếp vào backend. Có thể đặt JAVA_HOME/JAVA_BIN và HEAP_SIZE theo server.
+Quản lý tiến trình: `bash run.sh start`, `bash run.sh stop`, `bash run.sh restart`, `bash run.sh status`. Log console ở `logs/console.log`, PID ở `loglens.pid`. Script tự lấy thư mục đặt nó làm BASE_DIR. Dùng `PORT=1704 bash run.sh start` nếu 1702 đã được GPG sử dụng; PORT trong script được truyền trực tiếp vào backend. Có thể đặt JAVA_HOME/JAVA_BIN và HEAP_SIZE theo server.

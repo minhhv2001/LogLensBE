@@ -164,6 +164,11 @@ public class AnalysisQueueService {
             }
             clearLease(job);
             jobs.saveAndFlush(job);
+            if(dead){
+                LlErrorLog log=errors.findByIdForUpdate(job.getIdLog()).orElseThrow(()->new ProcessingFailure("SOURCE_LOG_MISSING",0,true));
+                String project=projects.findById(log.getIdProject()).map(LlProject::getCodeProject).orElse("#"+log.getIdProject());
+                notificationPublisher.publish(log,project,null,now,LlAnalysisJob.DEAD);
+            }
             return true;
         }));
     }

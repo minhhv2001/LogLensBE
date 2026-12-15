@@ -23,7 +23,7 @@ public class NotificationInboxService {
     private final EntityManager em;
     private final ObjectMapper mapper;
     private final LlDeveloperRepository developers;
-    private static final String BASE = " from LlNotification n join LlErrorLog e on e.id=n.idLog left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id left join LlDeveloper author on author.id=e.idCodeAuthor";
+    private static final String BASE = " from LlNotification n join LlErrorLog e on e.id=n.idLog left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id left join LlDeveloper author on author.id=e.idCodeAuthor left join LlAnalysisJob j on j.idLog=e.id";
     private static final String OWN = " where n.idDeveloper=:developer and e.isSimulated=0";
 
     public NotificationInboxService(EntityManager em, ObjectMapper mapper, LlDeveloperRepository developers) {
@@ -39,17 +39,33 @@ public class NotificationInboxService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.SERIALIZABLE)
-    public ObjectNode changes(LlDeveloper developer, int limit, Long after) {
-        log.info("NOTIFICATION_CHANGES developerId={} afterId={} limit={}", developer.getId(), after, limit);
-        if (after == null || after < 0) throw IngestException.invalid("afterId phải từ 0 trở lên");
-        return page(developer, limit, null, null, null, null, after);
+    public ObjectNode changes(LlDeveloper developer,int limit,Long after){return changes(developer,limit,after,null);}
+
+    @Transactional(readOnly = true, isolation = Isolation.SERIALIZABLE)
+    public ObjectNode changes(LlDeveloper developer,int limit,Long after,String pendingIds){
+        log.info("NOTIFICATION_CHANGES developerId={} afterId={} limit={}",developer.getId(),after,limit);
+        if(after==null||after<0)throw IngestException.invalid("afterId phải từ 0 trở lên");
+        List<Long> ids=new ArrayList<>();
+        if(pendingIds!=null&&!pendingIds.isEmpty()){
+            String[] parts=pendingIds.split(",",-1);if(parts.length>50)throw IngestException.invalid("Tối đa 50 thông báo chờ phân tích");
+            for(String value:parts){try{if(!value.matches("[1-9][0-9]{0,18}"))throw new NumberFormatException();ids.add(Long.parseLong(value));}catch(NumberFormatException invalid){throw IngestException.invalid("ID thông báo không hợp lệ");}}
+        }
+        ObjectNode result=page(developer,limit,null,null,null,null,after);
+        // Only refresh specific pending IDs belonging to this Dev; no full inbox or raw-log scan.
+        if(!ids.isEmpty())result.set("updatedNotifications",page(developer,50,null,null,null,null,null,ids).get("notifications"));
+        else result.putArray("updatedNotifications");
+        return result;
     }
 
-    private ObjectNode page(LlDeveloper developer, int limit, String cursor, Boolean read, String project, String environment, Long after) {
+    private ObjectNode page(LlDeveloper developer,int limit,String cursor,Boolean read,String project,String environment,Long after){
+        return page(developer,limit,cursor,read,project,environment,after,null);
+    }
+    private ObjectNode page(LlDeveloper developer,int limit,String cursor,Boolean read,String project,String environment,Long after,List<Long> ids){
         if (limit < 1 || limit > 100) throw IngestException.invalid("limit phải từ 1 đến 100");
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("developer", developer.getId());
         StringBuilder where = new StringBuilder(OWN);
+        if(ids!=null){where.append(" and n.id in (:pending)");args.put("pending",ids);}
         if (after != null) {
             where.append(" and n.id>:after");
             args.put("after", after);
@@ -74,7 +90,7 @@ public class NotificationInboxService {
             where.append(" and e.environment=:environment");
             args.put("environment", env);
         }
-        TypedQuery<Object[]> query = em.createQuery("select n.id,n.idLog,n.title,substring(n.content,1,2000),n.createdDate,n.readDate,p.codeProject,e.environment,a.severity,coalesce(author.nameDeveloper,e.nameCodeAuthor)" + BASE + where + (after == null ? " order by n.id desc" : " order by n.id asc"), Object[].class);
+        TypedQuery<Object[]> query = em.createQuery("select n.id,n.idLog,n.title,substring(n.content,1,2000),n.createdDate,n.readDate,p.codeProject,e.environment,a.severity,coalesce(author.nameDeveloper,e.nameCodeAuthor),j.status" + BASE + where + (after == null ? " order by n.id desc" : " order by n.id asc"), Object[].class);
         args.forEach(query::setParameter);
         List<Object[]> rows = query.setMaxResults(limit + 1).getResultList();
         ObjectNode response = metadata(developer);
@@ -85,7 +101,7 @@ public class NotificationInboxService {
             ObjectNode item = items.addObject();
             item.put("id", String.valueOf(row[0]));
             item.put("incidentId", String.valueOf(row[1]));
-            item.put("title", safe(row[2]));
+            item.put("title", NotificationText.title(safe(row[6]),safe(row[7]),safe(row[8]),safe(row[10])));
             item.put("body", safe(row[3]));
             item.put("recipient", developer.getNameDeveloper());
             item.put("recipientId", String.valueOf(developer.getId()));
@@ -97,6 +113,7 @@ public class NotificationInboxService {
             item.put("project", safe(row[6]));
             item.put("environment", safe(row[7]));
             item.put("severity", row[8] == null ? "UNKNOWN" : String.valueOf(row[8]));
+            item.put("analysisStatus",row[10]==null?"PENDING":String.valueOf(row[10]));
         }
         if (rows.size() > limit) response.put("nextCursor", String.valueOf(rows.get(size - 1)[0]));
         else response.putNull("nextCursor");

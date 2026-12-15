@@ -39,6 +39,14 @@ public interface LlNotificationRepository extends JpaRepository<LlNotification, 
     int finishPush(@Param("id")Long id,@Param("attempt")Integer attempt,@Param("lease")Instant lease,
             @Param("status")String status,@Param("next")Instant next,@Param("sent")Instant sent,@Param("error")String error,@Param("now")Instant now);
 
+    @Modifying(clearAutomatically=true,flushAutomatically=true)
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Query("update LlNotification n set n.statusPush=:status,n.nextPushDate=:next,n.pushDate=:sent,"
+            + " n.errorPush=:error,n.modifiedDate=:now where n.id=:id and n.statusPush='PENDING'"
+            + " and n.countPush=:attempt and n.nextPushDate=:lease and n.title=:title")
+    int finishPush(@Param("id")Long id,@Param("attempt")Integer attempt,@Param("lease")Instant lease,
+            @Param("status")String status,@Param("next")Instant next,@Param("sent")Instant sent,@Param("error")String error,@Param("now")Instant now,@Param("title")String title);
+
     Page<LlNotification> findByIdDeveloperOrderByCreatedDateDesc(Long idDeveloper, Pageable pageable);
     Optional<LlNotification> findByIdAndIdDeveloper(Long id, Long idDeveloper);
     long countByIdDeveloperAndReadDateIsNull(Long idDeveloper);

@@ -15,6 +15,11 @@ public final class DashboardResponse {
     private final List<PriorityError> priority;
     private final long from, to, generatedAt;
     private final String timeZone, bucketUnit;
+    private final Long priorityTotal;
+
+    public DashboardResponse(DashboardSummary summary,List<TimeBucket> trend,List<ProjectBucket> byProject,List<PriorityError> priority,long from,long to,long generatedAt,String timeZone,String bucketUnit){
+        this(summary,trend,byProject,priority,from,to,generatedAt,timeZone,bucketUnit,null);
+    }
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
     @Getter

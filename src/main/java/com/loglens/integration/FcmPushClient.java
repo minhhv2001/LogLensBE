@@ -47,10 +47,13 @@ public class FcmPushClient implements PushClient {
                 ||config.getLeaseSeconds()*1000L<config.getConnectTimeoutMs()+(long)config.getReadTimeoutMs()+90000)
             throw new ProcessingFailure("FCM_INVALID_CONFIGURATION");
         ObjectNode body=mapper.createObjectNode(),message=body.putObject("message");message.put("token",deviceToken);
-        ObjectNode data=message.putObject("data");data.put("incidentId",String.valueOf(logId));data.put("eventId","analysis-notification:"+notificationId);data.put("type","incident.created");if(recipientId!=null)data.put("recipientId",String.valueOf(recipientId));
+        ObjectNode data=message.putObject("data");data.put("incidentId",String.valueOf(logId));data.put("eventId","analysis-notification:"+notificationId);data.put("type","incident.created");
+        String analysisStatus=preview==null?null:preview.get("analysisStatus");
+        if("SUCCEEDED".equals(analysisStatus)||"DEAD".equals(analysisStatus)){data.put("eventId","analysis-result:"+notificationId);data.put("type","incident.updated");}
+        if(recipientId!=null)data.put("recipientId",String.valueOf(recipientId));
         // Small display metadata only; no stack, AI result, request path or credentials in push.
         if(preview!=null){
-            for(String field:new String[]{"project","environment","codeAuthor"}){
+            for(String field:new String[]{"project","environment","codeAuthor","severity","analysisStatus"}){
                 String value=preview.get(field);if(value!=null&&!value.isEmpty()&&value.length()<=160)data.put(field,value);
             }
         }

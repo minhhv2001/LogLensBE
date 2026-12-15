@@ -26,7 +26,7 @@ public class NotificationDeliveryService {
         public final Long id, logId, recipientId;
         public final int attempt;
         public final Instant lease;
-        public final String token;
+        public final String token, title;
         public final boolean eligible;
 
         public Delivery(Long id, Long logId, int attempt, Instant lease, String token, boolean eligible) {
@@ -34,6 +34,11 @@ public class NotificationDeliveryService {
         }
 
         public Delivery(Long id, Long logId, int attempt, Instant lease, String token, boolean eligible, Long recipientId) {
+            this(id,logId,attempt,lease,token,eligible,recipientId,null);
+        }
+
+        public Delivery(Long id,Long logId,int attempt,Instant lease,String token,boolean eligible,Long recipientId,String title) {
+            this.title=title;
             this.id = id;
             this.logId = logId;
             this.attempt = attempt;
@@ -75,7 +80,7 @@ public class NotificationDeliveryService {
                 Optional<LlDeveloper> developer = developers.findById(notification.getIdDeveloper());
                 String token = developer.isPresent() ? developer.get().getFcmToken() : null;
                 boolean eligible = developer.isPresent() && Integer.valueOf(1).equals(developer.get().getStatus()) && token != null && !token.trim().isEmpty();
-                return Optional.of(new Delivery(notification.getId(), notification.getIdLog(), notification.getCountPush(), expires, token, eligible, notification.getIdDeveloper()));
+                return Optional.of(new Delivery(notification.getId(), notification.getIdLog(), notification.getCountPush(), expires, token, eligible, notification.getIdDeveloper(),notification.getTitle()));
             }
             return Optional.empty();
         });
@@ -84,10 +89,12 @@ public class NotificationDeliveryService {
     public java.util.Map<String,String> preview(Delivery delivery){
         return tx.execute(status->{
             java.util.Map<String,String> display=new java.util.LinkedHashMap<>();
-            java.util.List<Object[]> rows=em.createQuery("select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor) from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor where e.id=:id",Object[].class)
-                .setParameter("id",delivery.logId).setMaxResults(1).getResultList();
+            java.util.List<Object[]> rows=em.createQuery("select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor),a.severity,j.status,n.title from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id join LlNotification n on n.idLog=e.id where e.id=:id and n.id=:notice",Object[].class)
+                .setParameter("id",delivery.logId).setParameter("notice",delivery.id).setMaxResults(1).getResultList();
             if(!rows.isEmpty()){
-                Object[] row=rows.get(0);display.put("project",compact(row[0],50));display.put("environment",compact(row[1],20));display.put("codeAuthor",compact(row[2],80));
+                Object[] row=rows.get(0);
+                if(delivery.title!=null&&!delivery.title.equals(row[5]))throw new ProcessingFailure("PUSH_SUPERSEDED",0,true);
+                display.put("project",compact(row[0],50));display.put("environment",compact(row[1],20));display.put("codeAuthor",compact(row[2],80));display.put("severity",row[3]==null?"UNKNOWN":String.valueOf(row[3]));display.put("analysisStatus",row[4]==null?"PENDING":String.valueOf(row[4]));
             }
             return display;
         });
@@ -116,6 +123,7 @@ public class NotificationDeliveryService {
     private boolean finish(Delivery delivery, String state, Instant sent, String error, long delay) {
         return Boolean.TRUE.equals(tx.execute(status -> {
             Instant now = AnalysisQueueService.now();
+            if(delivery.title!=null)return notifications.finishPush(delivery.id,delivery.attempt,delivery.lease,state,now.plusSeconds(delay),sent,error,now,delivery.title)==1;
             return notifications.finishPush(delivery.id, delivery.attempt, delivery.lease, state, now.plusSeconds(delay), sent, error, now) == 1;
         }));
     }

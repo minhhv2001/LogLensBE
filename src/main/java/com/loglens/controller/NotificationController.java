@@ -33,9 +33,9 @@ public class NotificationController {
     }
 
     @GetMapping("/notifications/changes")
-    public ObjectNode changes(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") Long afterId, HttpServletRequest request) {
+    public ObjectNode changes(@RequestParam(defaultValue = "100") int limit, @RequestParam(defaultValue = "0") Long afterId, @RequestParam(required = false) String pendingIds, HttpServletRequest request) {
         log.info("API_NOTIFICATION_CHANGES limit={} afterId={}", limit, afterId);
-        return service.changes(auth.require(request), limit, afterId);
+        return service.changes(auth.require(request), limit, afterId,pendingIds);
     }
 
     public static class ReadRequest {

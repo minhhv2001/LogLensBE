@@ -15,6 +15,7 @@ public class DashboardDao {
     public DashboardDao(EntityManager em){this.em=em;}
     private static final String PROJECT_FROM=" from LlErrorLog e left join LlProject p on p.id=e.idProject";
     private static final String TIME="coalesce(e.lastOccurredDate,e.occurredDate,e.receivedDate)";
+    private static final String PRIORITY=" and e.status in (1,2) and a.engine='AI' and a.severity in ('CRITICAL','HIGH')";
     private static String where(java.util.Collection<Long> projectId,String environment,boolean nativeSql){
         String result=nativeSql?" where e.IS_SIMULATED=0 and coalesce(e.LAST_OCCURRED_DATE,e.OCCURRED_DATE,e.RECEIVED_DATE)>=:fromDate and coalesce(e.LAST_OCCURRED_DATE,e.OCCURRED_DATE,e.RECEIVED_DATE)<=:toDate"
                 :" where e.isSimulated=0 and "+TIME+">=:fromDate and "+TIME+"<=:toDate";
@@ -31,7 +32,10 @@ public class DashboardDao {
         // Origin is a whole second. Oracle DATE subtraction is rounded to recover exact whole seconds,
         // then FLOOR chooses the bucket. Original TIMESTAMP filters keep microsecond boundaries intact.
         String bucket="floor(round((cast(coalesce(e.LAST_OCCURRED_DATE,e.OCCURRED_DATE,e.RECEIVED_DATE) as date)-cast(:bucketOrigin as date))*86400)/:bucketSeconds)";
-        String sql="select "+bucket+",count(*) from LL_ERROR_LOG e"+where(projectId,environment,true)+" group by "+bucket+" order by 1";
+        // Compute the bind-dependent expression once. Oracle treats repeated JDBC bind
+        // positions in SELECT and GROUP BY as different expressions (ORA-00979).
+        String sql="select timeline.BUCKET_NO,count(*) from (select "+bucket+" as BUCKET_NO from LL_ERROR_LOG e"
+                +where(projectId,environment,true)+") timeline group by timeline.BUCKET_NO order by timeline.BUCKET_NO";
         Query query=bind(em.createNativeQuery(sql),projectId,environment,from,to,true);
         query.setParameter("bucketOrigin",Timestamp.from(origin),TemporalType.TIMESTAMP);query.setParameter("bucketSeconds",bucketSeconds);
         Map<Integer,Long> result=new LinkedHashMap<>();
@@ -47,11 +51,15 @@ public class DashboardDao {
         for(Map.Entry<String,Long> entry:grouped.entrySet())result.add(new ProjectBucket(entry.getKey(),entry.getValue()));result.sort(java.util.Comparator.comparingLong(ProjectBucket::getCount).reversed().thenComparing(ProjectBucket::getProject));
         if(total>shown)result.add(new ProjectBucket("Khác",total-shown));return result;
     }
+    public long priorityTotal(java.util.Collection<Long> projectId,String environment,Instant from,Instant to){
+        String hql="select count(e.id)"+PROJECT_FROM+" join LlAiAnalysis a on a.idLog=e.id"+where(projectId,environment,false)+PRIORITY;
+        return bind(em.createQuery(hql,Long.class),projectId,environment,from,to,false).getSingleResult();
+    }
     public List<PriorityError> priority(java.util.Collection<Long> projectId,String environment,Instant from,Instant to){
         String hql="select e.id,p.codeProject,e.environment,substring(a.summary,1,500),a.severity,e.status,"
                 +TIME+",d.nameDeveloper,e.nameClass,e.nameMethod,e.nameFile,e.lineNumber"
                 +PROJECT_FROM+" join LlAiAnalysis a on a.idLog=e.id left join LlDeveloper d on d.id=e.idAssignedDeveloper"
-                +where(projectId,environment,false)+" and e.status in (1,2) and a.engine='AI' and a.severity in ('CRITICAL','HIGH')"
+                +where(projectId,environment,false)+PRIORITY
                 +" order by case when a.severity='CRITICAL' then 0 else 1 end,"
                 +" case when e.environment='PRODUCTION' then 0 when e.environment='STAGING' then 1 else 2 end,"
                 +TIME+" desc,e.id desc";

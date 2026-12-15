@@ -105,7 +105,8 @@ public class DashboardService {
         List<ProjectBucket> byProject = unknownProject ? Collections.emptyList() : charts.byProject(projectId, env, fromDate, toDate, summary.getTotalErrors());
         checkCounts(summary.getTotalErrors(), byProject.stream().mapToLong(ProjectBucket::getCount).toArray());
         List<PriorityError> priority = unknownProject ? Collections.emptyList() : charts.priority(projectId, env, fromDate, toDate);
-        return new DashboardResponse(summary, trend, byProject, priority, start, end, clock.millis(), zone.getId(), unit);
+        long priorityTotal=unknownProject?0:charts.priorityTotal(projectId,env,fromDate,toDate);
+        return new DashboardResponse(summary, trend, byProject, priority, start, end, clock.millis(), zone.getId(), unit, priorityTotal);
     }
 
     private static void checkCounts(long total, long[] counts) {

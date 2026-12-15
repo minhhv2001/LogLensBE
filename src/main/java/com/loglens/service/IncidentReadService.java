@@ -31,10 +31,34 @@ public class IncidentReadService {
         this.mapper = mapper;
     }
 
+    /** The reader comes from the authenticated session, never a query parameter. One small query per page. */
+    public ObjectNode withReadState(ObjectNode response,Long developerId){
+        List<ObjectNode> items=new ArrayList<>();
+        if(response.has("incidents"))for(com.fasterxml.jackson.databind.JsonNode item:response.withArray("incidents"))items.add((ObjectNode)item);
+        else if(response.has("id"))items.add(response);
+        Set<Long> ids=new LinkedHashSet<>();for(ObjectNode item:items)ids.add(Long.valueOf(item.path("id").asText()));
+        Map<Long,Instant> viewed=new HashMap<>();Map<Long,Long> boundaries=new HashMap<>();Map<Long,com.loglens.util.SpikeAlertKey.Info> spikes=new HashMap<>();
+        if(developerId!=null&&!ids.isEmpty()){
+            List<Object[]> states=entityManager.createQuery("select n.idLog,min(n.readDate),max(n.id) from LlNotification n where n.idDeveloper=:developer and n.idLog in (:ids) group by n.idLog",Object[].class).setParameter("developer",developerId).setParameter("ids",ids).getResultList();
+            for(Object[] state:states){Long id=((Number)state[0]).longValue();if(state[1]!=null)viewed.put(id,(Instant)state[1]);boundaries.put(id,((Number)state[2]).longValue());}
+            // Only the opened detail needs the latest spike snapshot; list pages stay bounded to aggregates.
+            if(!response.has("incidents")){
+                Long id=ids.iterator().next();List<String> keys=entityManager.createQuery("select n.keyDedupe from LlNotification n where n.idDeveloper=:developer and n.idLog=:log and n.keyDedupe like 'spike:%' order by n.createdDate desc,n.id desc",String.class).setParameter("developer",developerId).setParameter("log",id).setMaxResults(1).getResultList();
+                if(!keys.isEmpty()){com.loglens.util.SpikeAlertKey.Info spike=com.loglens.util.SpikeAlertKey.parse(keys.get(0));if(spike!=null&&spike.logId==id)spikes.put(id,spike);}
+            }
+        }
+        for(ObjectNode item:items){
+            Long id=Long.valueOf(item.path("id").asText());Instant at=viewed.get(id);item.put("readKnown",developerId!=null);item.put("read",at!=null);if(at==null)item.putNull("readAt");else item.put("readAt",at.toEpochMilli());
+            item.put("readThroughId",String.valueOf(boundaries.getOrDefault(id,0L)));
+            com.loglens.util.SpikeAlertKey.Info spike=spikes.get(id);item.put("latestSpikeAt",spike==null?0:spike.at);item.put("latestSpikeCount",spike==null?0:spike.count);item.put("spikeWindowSeconds",spike==null?0:spike.windowSeconds);
+        }
+        return response;
+    }
+
     private static final String JOINS = " from LlErrorLog e left join LlAiAnalysis a on a.idLog=e.id left join LlProject p on p.id=e.idProject left join LlDeveloper d on d.id=e.idAssignedDeveloper left join LlAnalysisJob j on j.idLog=e.id";
     private static final String PREVIEW = "select e.id,e.environment,e.nameFunction,e.nameCodeAuthor,e.sourceCodeAuthor,e.hostSource,e.versionRelease,"
             + "e.occurredDate,e.receivedDate,e.createdDate,e.modifiedDate,e.modifiedEpochMs,e.typeException,e.status,e.isSimulated,p.codeProject,d.nameDeveloper,"
-            + "substring(a.summary,1,1000),a.severity,a.durationMs,j.status,e.occurrenceCount,e.lastOccurredDate,e.lastReceivedDate,substring(e.messageException,1,1000)";
+            + "substring(a.summary,1,1000),a.severity,a.durationMs,j.status,e.occurrenceCount,e.lastOccurredDate,e.lastReceivedDate,substring(e.messageException,1,1000),e.idPreviousLog,e.statusChangedDate,e.reminderDate";
 
     public ObjectNode list(int limit, String cursor, String project, String environment, Long from, Long to) {
         return list(limit, cursor, project, environment, from, to, false);
@@ -168,22 +192,24 @@ public class IncidentReadService {
 
     public ObjectNode detail(Long id) {
         log.info("LOAD_INCIDENT_DETAIL logId={}", id);
-        List<Object[]> rows = entityManager.createQuery("select e,a,p,d,j" + JOINS + " where e.id=:id", Object[].class).setParameter("id", id).setMaxResults(1).getResultList();
+        List<Object[]> rows = entityManager.createQuery("select e,a,p.codeProject,d.nameDeveloper,j.status" + JOINS + " where e.id=:id", Object[].class).setParameter("id", id).setMaxResults(1).getResultList();
         if (rows.isEmpty()) throw new IngestException(HttpStatus.NOT_FOUND, "INCIDENT_NOT_FOUND", "Không tìm thấy lỗi");
         Object[] row = rows.get(0);
         LlErrorLog e = (LlErrorLog) row[0];
         LlAiAnalysis a = (LlAiAnalysis) row[1];
-        LlProject p = (LlProject) row[2];
-        LlDeveloper d = (LlDeveloper) row[3];
+        String project = (String) row[2];
+        String assignee = (String) row[3];
         ObjectNode result = base(e.getId(), e.getEnvironment(), e.getNameFunction(), e.getNameCodeAuthor(), e.getSourceCodeAuthor(), e.getHostSource(), e.getVersionRelease(),
-                e.getOccurredDate(), e.getReceivedDate(), e.getCreatedDate(), e.getModifiedDate(), e.getModifiedEpochMs(), e.getStatus(), e.getIsSimulated(), p == null ? null : p.getCodeProject(), d == null ? null : d.getNameDeveloper());
+                e.getOccurredDate(), e.getReceivedDate(), e.getCreatedDate(), e.getModifiedDate(), e.getModifiedEpochMs(), e.getStatus(), e.getIsSimulated(), project, assignee);
         occurrences(result, e.getOccurrenceCount(), e.getOccurredDate(), e.getReceivedDate(), e.getLastOccurredDate(), e.getLastReceivedDate());
-        LlAnalysisJob job = (LlAnalysisJob) row[4];
-        String analysisStatus = job == null ? (a == null ? "PENDING" : "SUCCEEDED") : job.getStatus();
+        String jobStatus = (String) row[4];
+        String analysisStatus = jobStatus == null ? (a == null ? "PENDING" : "SUCCEEDED") : jobStatus;
         if (e.getIdAssignedDeveloper() == null) result.putNull("assignedDeveloperId");
         else result.put("assignedDeveloperId", String.valueOf(e.getIdAssignedDeveloper()));
         result.put("hasAiAnalysis", a != null);
         result.put("analysisStatus", analysisStatus);
+        result.put("statusChangedAt",time(e.getStatusChangedDate()));result.put("lastReminderAt",time(e.getReminderDate()));
+        recurrence(result,e.getIdPreviousLog());
         result.put("previewOnly", false);
         result.put("log", e.getLogException());
         result.set("analysis", analysis(a == null ? null : a.getSummary(), a == null ? null : a.getSuspectedCause(), a == null ? null : a.getSuggestedFix(), a == null ? null : a.getEvidence(), a == null ? null : a.getSeverity(), a == null ? null : a.getSeverityReason()));
@@ -234,6 +260,8 @@ public class IncidentReadService {
         occurrences(result, (Long) r[21], (Instant) r[7], (Instant) r[8], (Instant) r[22], (Instant) r[23]);
         result.put("analysisStatus", r[20] == null ? (r[17] == null ? "PENDING" : "SUCCEEDED") : String.valueOf(r[20]));
         result.put("hasAiAnalysis", r[17] != null);
+        result.put("statusChangedAt",r.length>26?time((Instant)r[26]):0);result.put("lastReminderAt",r.length>27?time((Instant)r[27]):0);
+        recurrence(result,r.length>25?(Long)r[25]:null);
         result.put("previewOnly", true);
         result.put("log", safe((String) r[12]));
         result.set("analysis", analysis((String) r[17], null, null, null, (String) r[18], null));
@@ -245,6 +273,8 @@ public class IncidentReadService {
         if (r[17] == null) result.with("analysis").put("summary", rawSummary(null, (String) r[12], (String) r[24]));
         return result;
     }
+
+    private void recurrence(ObjectNode result,Long previous){result.put("isRecurring",previous!=null);if(previous==null)result.putNull("previousIncidentId");else result.put("previousIncidentId",String.valueOf(previous));}
 
     private String rawSummary(String root, String type, String message) {
         String summary = safe(root == null ? type : root);

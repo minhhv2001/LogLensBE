@@ -50,10 +50,13 @@ public class FcmPushClient implements PushClient {
         ObjectNode data=message.putObject("data");data.put("incidentId",String.valueOf(logId));data.put("eventId","analysis-notification:"+notificationId);data.put("type","incident.created");
         String analysisStatus=preview==null?null:preview.get("analysisStatus");
         if("SUCCEEDED".equals(analysisStatus)||"DEAD".equals(analysisStatus)){data.put("eventId","analysis-result:"+notificationId);data.put("type","incident.updated");}
+        if(preview!=null&&"SPIKE".equals(preview.get("notificationType"))){data.put("eventId","spike-notification:"+notificationId);data.put("type","incident.spike");}
+        if(preview!=null&&"REMINDER".equals(preview.get("notificationType"))){data.put("eventId","reminder-notification:"+notificationId);data.put("type","incident.reminder");}
+        data.put("notificationId",String.valueOf(notificationId));
         if(recipientId!=null)data.put("recipientId",String.valueOf(recipientId));
         // Small display metadata only; no stack, AI result, request path or credentials in push.
         if(preview!=null){
-            for(String field:new String[]{"project","environment","codeAuthor","severity","analysisStatus"}){
+            for(String field:new String[]{"project","environment","codeAuthor","severity","analysisStatus","previousIncidentId","notificationType","spikeCount","spikeWindowSeconds","spikeAt","reminderReason","reminderAt","reminderSince","assignedDeveloper"}){
                 String value=preview.get(field);if(value!=null&&!value.isEmpty()&&value.length()<=160)data.put(field,value);
             }
         }

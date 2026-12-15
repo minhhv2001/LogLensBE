@@ -7,12 +7,14 @@ import lombok.Getter;
 
 @Getter @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
 public final class ErrorIngestResponse {
+    private final Long previousIncidentId;
     private final Long logId;private final String eventId,project,environment;
     private final Instant occurredAt,receivedAt;private final Integer status;
     private final Long analysisJobId;private final String analysisStatus;
     private final boolean duplicate,aggregated;private final long occurrences;
     public ErrorIngestResponse(LlErrorLog log,LlAnalysisJob job,String project,boolean duplicate){this(log,job,project,duplicate,false,log.getCodeEvent(),log.getOccurredDate(),log.getReceivedDate());}
     public ErrorIngestResponse(LlErrorLog log,LlAnalysisJob job,String project,boolean duplicate,boolean aggregated,String eventId,Instant occurred,Instant received){
+        this.previousIncidentId=log.getIdPreviousLog();
         this.logId=log.getId();this.eventId=eventId;this.project=project;this.environment=log.getEnvironment();this.occurredAt=occurred;this.receivedAt=received;this.status=log.getStatus();
         this.analysisJobId=job.getId();this.analysisStatus=job.getStatus();this.duplicate=duplicate;this.aggregated=aggregated;this.occurrences=log.getOccurrenceCount()==null?1:log.getOccurrenceCount();
     }

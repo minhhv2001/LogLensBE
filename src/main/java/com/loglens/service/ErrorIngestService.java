@@ -32,6 +32,8 @@ public class ErrorIngestService {
     private LlIngestReceiptRepository receipts;
     @Autowired
     private IncidentNotificationPublisher notificationPublisher;
+    @Autowired
+    private SpikeAlertService spikeAlerts;
     @PersistenceContext
     private EntityManager em;
     @Value("${loglens.ingest.dedupe-window-seconds:86400}")
@@ -43,7 +45,7 @@ public class ErrorIngestService {
     @Value("${loglens.ingest.burst:40}")
     private int burst = 40;
     private final IngestFloodGuard flood = new IngestFloodGuard();
-    private static final String SMALL = "select e.id,e.codeEvent,e.environment,e.occurredDate,e.receivedDate,e.status,e.occurrenceCount,e.lastOccurredDate,e.lastReceivedDate,e.keyHash";
+    private static final String SMALL = "select e.id,e.codeEvent,e.environment,e.occurredDate,e.receivedDate,e.status,e.occurrenceCount,e.lastOccurredDate,e.lastReceivedDate,e.keyHash,e.idPreviousLog,e.spikeAlertDate";
 
     public ErrorIngestService(LlProjectRepository projects, LlErrorLogRepository errors, LlAnalysisJobRepository jobs, ErrorPayloadNormalizer normalizer, PlatformTransactionManager manager) {
         this.projects = projects;
@@ -98,16 +100,20 @@ public class ErrorIngestService {
                 throw new IngestException(HttpStatus.SERVICE_UNAVAILABLE, "OCCURRENCE_LIMIT", "Bộ đếm sự cố đã đạt giới hạn lưu trữ");
             Instant last = group.getLastOccurredDate() == null ? group.getOccurredDate() : group.getLastOccurredDate();
             if (last == null || incoming.getOccurredDate().isAfter(last)) last = incoming.getOccurredDate();
-            em.createQuery("update LlErrorLog e set e.occurrenceCount=e.occurrenceCount+1,e.lastOccurredDate=:occurred,e.lastReceivedDate=:now,e.dedupeUntilDate=:until,"
-                            + "e.modifiedDate=:now,e.modifiedEpochMs=case when e.modifiedEpochMs>=:epoch then e.modifiedEpochMs+1 else :epoch end,e.versionNo=e.versionNo+1 where e.id=:id")
+            int aggregated=em.createQuery("update LlErrorLog e set e.occurrenceCount=e.occurrenceCount+1,e.lastOccurredDate=:occurred,e.lastReceivedDate=:now,e.dedupeUntilDate=:until,"
+                            + "e.modifiedDate=:now,e.modifiedEpochMs=case when e.modifiedEpochMs>=:epoch then e.modifiedEpochMs+1 else :epoch end,e.versionNo=e.versionNo+1 where e.id=:id and e.status in (1,2)")
                     .setParameter("occurred", last).setParameter("now", now).setParameter("until", until).setParameter("epoch", now.toEpochMilli()).setParameter("id", group.getId()).executeUpdate();
-            group.setOccurrenceCount(count + 1);
-            group.setLastOccurredDate(last);
-            group.setLastReceivedDate(now);
-            saveReceipt(project.getId(), incoming, group.getId(), now);
-            return response(group, input.project, false, true, incoming.getCodeEvent(), incoming.getOccurredDate(), now);
+            if(aggregated==1){
+                group.setOccurrenceCount(count + 1);
+                group.setLastOccurredDate(last);
+                group.setLastReceivedDate(now);
+                saveReceipt(project.getId(), incoming, group.getId(), now);
+                spikeAlerts.occurrence(group,input.project,now);
+                return response(group, input.project, false, true, incoming.getCodeEvent(), incoming.getOccurredDate(), now);
+            }
         }
         incoming.setIdProject(project.getId());
+        incoming.setIdPreviousLog(previousResolved(project.getId(),incoming,fingerprint));
         incoming.setReceivedDate(now);
         incoming.setFingerprint(fingerprint);
         incoming.setDedupePeriod(period);
@@ -126,6 +132,25 @@ public class ErrorIngestService {
         saveReceipt(project.getId(), incoming, stored.getId(), now);
         notificationPublisher.publish(stored, input.project, null, now);
         return new ErrorIngestResponse(stored, job, input.project, false, false, incoming.getCodeEvent(), incoming.getOccurredDate(), now);
+    }
+
+    private Long previousResolved(Long project,LlErrorLog incoming,String fingerprint){
+        String root=incoming.getTypeRootException()==null?incoming.getTypeException():incoming.getTypeRootException();
+        boolean located=incoming.getNameClass()!=null&&!incoming.getNameClass().isEmpty()&&incoming.getNameMethod()!=null&&!incoming.getNameMethod().isEmpty()&&root!=null&&!root.isEmpty()&&specificLocation(incoming);
+        String same="e.fingerprint=:fingerprint";
+        // Source function + exception + class + method survive line shifts and release changes.
+        // Unknown stack formats use only the conservative full fingerprint.
+        if(located)same+=" or (e.nameClass=:className and e.nameMethod=:methodName and coalesce(e.typeRootException,e.typeException)=:rootType and "+(incoming.getNameFunction()==null?"e.nameFunction is null":"e.nameFunction=:functionName")+")";
+        TypedQuery<Long> query=em.createQuery("select e.id from LlErrorLog e where e.idProject=:project and e.environment=:environment and e.status=3 and e.isSimulated=0 and coalesce(e.resolvedDate,e.modifiedDate)<=:occurred and ("+same+") order by coalesce(e.resolvedDate,e.modifiedDate) desc,e.id desc",Long.class)
+            .setParameter("project",project).setParameter("environment",incoming.getEnvironment()).setParameter("occurred",incoming.getOccurredDate()).setParameter("fingerprint",fingerprint);
+        if(located){query.setParameter("className",incoming.getNameClass()).setParameter("methodName",incoming.getNameMethod()).setParameter("rootType",root);if(incoming.getNameFunction()!=null)query.setParameter("functionName",incoming.getNameFunction());}
+        List<Long> previous=query.setMaxResults(1).getResultList();return previous.isEmpty()?null:previous.get(0);
+    }
+
+    private boolean specificLocation(LlErrorLog log){
+        if(log.getNameFunction()!=null&&!log.getNameFunction().isEmpty())return true;
+        for(String prefix:new String[]{"java.","javax.","jakarta.","jdk.","sun.","org.springframework.","org.hibernate.","org.apache.","com.zaxxer.","oracle."})if(log.getNameClass().startsWith(prefix))return false;
+        return true;
     }
 
     private void saveReceipt(Long project, LlErrorLog input, Long id, Instant received) {
@@ -163,6 +188,8 @@ public class ErrorIngestService {
         e.setLastOccurredDate((Instant) row[7]);
         e.setLastReceivedDate((Instant) row[8]);
         e.setKeyHash((String) row[9]);
+        if(row.length>10)e.setIdPreviousLog((Long)row[10]);
+        if(row.length>11)e.setSpikeAlertDate((Instant)row[11]);
         return e;
     }
 

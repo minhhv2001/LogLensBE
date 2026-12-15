@@ -152,6 +152,11 @@ public class LlErrorLog extends BaseEntity {
     @Column(name = "NOTE_RESOLUTION", columnDefinition = "CLOB")
     private String noteResolution;
 
+    /** Metadata JSON của các ảnh ghi chú; file nhị phân lưu trong thư mục dữ liệu riêng của server. */
+    @Lob
+    @Column(name="NOTE_IMAGES",columnDefinition="CLOB")
+    private String noteImages;
+
     /** Dữ liệu minh họa: 0 - Log thật; 1 - Log demo */
     @Column(name = "IS_SIMULATED", nullable = false, precision = 4, scale = 0)
     private Integer isSimulated = 0;
@@ -165,6 +170,18 @@ public class LlErrorLog extends BaseEntity {
     @Column(name = "MODIFIED_EPOCH_MS", nullable = false, precision = 19, scale = 0)
     private Long modifiedEpochMs;
 
+
+    /** Thời điểm bắt đầu trạng thái hiện tại (UTC); log lặp và ghi chú không đổi mốc này. */
+    @Column(name="STATUS_CHANGED_DATE") private Instant statusChangedDate;
+    /** Lần nhắc xử lý gần nhất trong giai đoạn hiện tại (UTC), chặn gửi dồn. */
+    @Column(name="REMINDER_DATE") private Instant reminderDate;
+
+    /** Lần gần nhất đã phát cảnh báo tăng đột biến (UTC), dùng chặn spam nhiều backend. */
+    @Column(name="SPIKE_ALERT_DATE") private Instant spikeAlertDate;
+
+    /** ID sự cố đã hoàn thành gần nhất mà lỗi hiện tại tái diễn; không tạo khóa ngoại. */
+    @Column(name="ID_PREVIOUS_LOG",precision=11,scale=0)
+    private Long idPreviousLog;
 
     /** Nhận diện cùng lỗi theo ngữ cảnh và code; khác KEY_HASH của payload nguyên vẹn. */
     @Column(name="FINGERPRINT",length=64) private String fingerprint;
@@ -205,6 +222,7 @@ public class LlErrorLog extends BaseEntity {
         if (receivedDate == null) {
             receivedDate = now;
         }
+        if(statusChangedDate==null)statusChangedDate=receivedDate;
         if (versionNo == null) {
             versionNo = 1L;
         }

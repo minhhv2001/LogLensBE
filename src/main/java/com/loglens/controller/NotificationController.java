@@ -42,6 +42,8 @@ public class NotificationController {
         @NotNull
         @AssertTrue
         public Boolean read;
+        @Min(0)
+        public Long upToId;
     }
 
     public static class ReadAllRequest {
@@ -61,7 +63,7 @@ public class NotificationController {
     @PostMapping("/notifications/incident/{incidentId}/read")
     public ObjectNode readIncident(@PathVariable Long incidentId, @Valid @RequestBody ReadRequest body, HttpServletRequest request) {
         log.info("API_READ_INCIDENT_NOTIFICATIONS logId={}", incidentId);
-        ObjectNode result = service.readIncident(auth.require(request), incidentId);
+        ObjectNode result = service.readIncident(auth.require(request), incidentId,body.upToId);
         log.info("INCIDENT_NOTIFICATIONS_READ_COMMITTED logId={}", incidentId);
         return result;
     }

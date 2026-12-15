@@ -23,10 +23,11 @@ public class IngestAuthorizer {
     /**
      * Shared service token for the current local/internal read API, not a developer login session.
      */
-    public void checkRead(HttpServletRequest request) {
+    public void checkRead(HttpServletRequest request) { developerIdForRead(request); }
+
+    public Long developerIdForRead(HttpServletRequest request) {
         if (developers != null && (developers.enabled() || developers.accepts(request))) {
-            developers.require(request);
-            return;
+            return developers.require(request).getId();
         }
         String authorization = request.getHeader("Authorization");
         if (authorization != null && authorization.startsWith("Bearer ")) {
@@ -38,6 +39,7 @@ public class IngestAuthorizer {
                 }
             });
         } else check(request);
+        return null;
     }
 
     public void check(HttpServletRequest request) {

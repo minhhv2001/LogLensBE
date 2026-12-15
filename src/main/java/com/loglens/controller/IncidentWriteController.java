@@ -44,16 +44,18 @@ public class IncidentWriteController {
     @PostMapping("/incidents/{id}/status")
     public ObjectNode status(@PathVariable Long id, @Valid @RequestBody StatusRequest body, HttpServletRequest request) {
         log.info("API_UPDATE_INCIDENT_STATUS logId={}", id);
-        writes.status(auth.session(request), id, body.status);
+        DeveloperAuthorizer.Session session=auth.session(request);
+        writes.status(session, id, body.status);
         log.info("INCIDENT_STATUS_COMMITTED logId={} requestedStatus={}", id, body.status.trim());
-        return reads.detail(id);
+        return reads.withReadState(reads.detail(id),session.developer.getId());
     }
 
     @PostMapping("/incidents/{id}/notes")
     public ObjectNode note(@PathVariable Long id, @Valid @RequestBody NoteRequest body, HttpServletRequest request) {
         log.info("API_UPDATE_INCIDENT_NOTE logId={} noteLength={}", id, body.text.length());
-        writes.note(auth.session(request), id, body.text, body.previousText);
+        DeveloperAuthorizer.Session session=auth.session(request);
+        writes.note(session, id, body.text, body.previousText);
         log.info("INCIDENT_NOTE_COMMITTED logId={} noteLength={}", id, body.text.length());
-        return reads.detail(id);
+        return reads.withReadState(reads.detail(id),session.developer.getId());
     }
 }

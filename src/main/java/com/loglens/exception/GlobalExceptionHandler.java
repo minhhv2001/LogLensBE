@@ -55,6 +55,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         record(exception, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", request);
         return ResponseEntity.badRequest().body(new ApiError(400, "Bad Request", "Dữ liệu đầu vào không hợp lệ", getPath(request), Collections.<String, String>emptyMap(), "VALIDATION_ERROR"));
     }
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<Object> handleImageSize(org.springframework.web.multipart.MaxUploadSizeExceededException exception,WebRequest request){
+        record(exception,HttpStatus.PAYLOAD_TOO_LARGE,"IMAGE_TOO_LARGE",request);
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new ApiError(413,"Payload Too Large","Ảnh vượt giới hạn cho phép. Chọn ảnh nhỏ hơn.",getPath(request),Collections.<String,String>emptyMap(),"IMAGE_TOO_LARGE"));
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleUnexpected(Exception exception, WebRequest request) {
         record(exception, HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", request);

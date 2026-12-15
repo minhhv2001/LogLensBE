@@ -109,3 +109,23 @@ logging.level.org.springframework.mail=INFO
 logging.level.com.sun.mail=WARN
 spring.mail.properties.mail.debug=false
 logging.file.name=logs/loglens.log
+
+# Alert once when an incident has 100 distinct received events in a rolling 5-minute window.
+loglens.spike.threshold=100
+loglens.spike.window-seconds=300
+loglens.spike.cooldown-seconds=300
+
+# Remind all active Devs: unclaimed CRITICAL after 15 min; IN_PROGRESS after 4 h; repeat at most hourly.
+loglens.reminder.enabled=true
+loglens.reminder.unclaimed-seconds=900
+loglens.reminder.processing-seconds=14400
+loglens.reminder.repeat-seconds=3600
+loglens.reminder.poll-delay-ms=60000
+loglens.reminder.batch-size=20
+
+# Private incident evidence images; keep this directory on persistent/shared storage when deploying.
+loglens.attachments.directory=${LOGLENS_ATTACHMENTS_DIR:./data/incident-images}
+loglens.attachments.max-images=6
+loglens.attachments.max-bytes=5242880
+spring.servlet.multipart.max-file-size=5MB
+spring.servlet.multipart.max-request-size=6MB

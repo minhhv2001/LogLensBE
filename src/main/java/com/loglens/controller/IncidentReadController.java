@@ -29,14 +29,14 @@ public class IncidentReadController {
                            @RequestParam(required = false) String status, @RequestParam(required = false) String severity, @RequestParam(required = false) String q,
                            @RequestParam(required = false) String function, @RequestParam(required = false) String source, @RequestParam(required = false) String exceptionType, HttpServletRequest request) {
         log.info("API_LIST_INCIDENTS limit={} hasCursor={} from={} to={}", limit, cursor != null, from, to);
-        authorizer.checkRead(request);
-        return service.list(limit, cursor, project, environment, from, to, analyzedOnly, status, severity, q, function, source, exceptionType);
+        Long developerId=authorizer.developerIdForRead(request);
+        return service.withReadState(service.list(limit, cursor, project, environment, from, to, analyzedOnly, status, severity, q, function, source, exceptionType),developerId);
     }
 
     @GetMapping("/incidents/{id}")
     public ObjectNode detail(@PathVariable Long id, HttpServletRequest request) {
         log.info("API_INCIDENT_DETAIL logId={}", id);
-        authorizer.checkRead(request);
-        return service.detail(id);
+        Long developerId=authorizer.developerIdForRead(request);
+        return service.withReadState(service.detail(id),developerId);
     }
 }

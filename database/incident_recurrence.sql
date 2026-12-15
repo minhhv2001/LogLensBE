@@ -1,0 +1,5 @@
+ALTER TABLE "LL_ERROR_LOG" ADD ("ID_PREVIOUS_LOG" NUMBER(11,0));
+
+COMMENT ON COLUMN "LL_ERROR_LOG"."ID_PREVIOUS_LOG" IS 'ID sự cố đã hoàn thành gần nhất mà lỗi hiện tại tái diễn; không tạo khóa ngoại';
+
+CREATE INDEX "LL_ERR_RECUR_LOOKUP_IDX" ON "LL_ERROR_LOG" ("ID_PROJECT", "STATUS", "RESOLVED_DATE");

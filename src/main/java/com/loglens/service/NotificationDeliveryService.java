@@ -89,12 +89,20 @@ public class NotificationDeliveryService {
     public java.util.Map<String,String> preview(Delivery delivery){
         return tx.execute(status->{
             java.util.Map<String,String> display=new java.util.LinkedHashMap<>();
-            java.util.List<Object[]> rows=em.createQuery("select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor),a.severity,j.status,n.title from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id join LlNotification n on n.idLog=e.id where e.id=:id and n.id=:notice",Object[].class)
+            java.util.List<Object[]> rows=em.createQuery("select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor),a.severity,j.status,n.title,e.idPreviousLog,n.keyDedupe,e.status,coalesce(e.statusChangedDate,e.receivedDate,e.createdDate),assignee.nameDeveloper,e.idAssignedDeveloper from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id join LlNotification n on n.idLog=e.id left join LlDeveloper assignee on assignee.id=e.idAssignedDeveloper where e.id=:id and n.id=:notice",Object[].class)
                 .setParameter("id",delivery.logId).setParameter("notice",delivery.id).setMaxResults(1).getResultList();
             if(!rows.isEmpty()){
                 Object[] row=rows.get(0);
                 if(delivery.title!=null&&!delivery.title.equals(row[5]))throw new ProcessingFailure("PUSH_SUPERSEDED",0,true);
-                display.put("project",compact(row[0],50));display.put("environment",compact(row[1],20));display.put("codeAuthor",compact(row[2],80));display.put("severity",row[3]==null?"UNKNOWN":String.valueOf(row[3]));display.put("analysisStatus",row[4]==null?"PENDING":String.valueOf(row[4]));
+                display.put("project",compact(row[0],50));display.put("environment",compact(row[1],20));display.put("codeAuthor",compact(row[2],80));display.put("severity",row[3]==null?"UNKNOWN":String.valueOf(row[3]));display.put("analysisStatus",row[4]==null?"PENDING":String.valueOf(row[4]));if(row[6]!=null)display.put("previousIncidentId",String.valueOf(row[6]));
+                com.loglens.util.ReminderKey.Info reminder=com.loglens.util.ReminderKey.parse((String)row[7]);
+                if(reminder!=null){
+                    int phase=((Number)row[8]).intValue();java.time.Instant since=(java.time.Instant)row[9];boolean unclaimed="UNCLAIMED".equals(reminder.reason);
+                    if(phase!=(unclaimed?1:2)||since==null||since.toEpochMilli()!=reminder.since||unclaimed&&(row[11]!=null||!"CRITICAL".equals(row[3])))throw new ProcessingFailure("REMINDER_NO_LONGER_DUE",0,true);
+                    display.put("notificationType","REMINDER");display.put("reminderReason",reminder.reason);display.put("reminderAt",String.valueOf(reminder.at));display.put("reminderSince",String.valueOf(reminder.since));display.put("assignedDeveloper",compact(row[10],80));
+                }
+                com.loglens.util.SpikeAlertKey.Info spike=com.loglens.util.SpikeAlertKey.parse((String)row[7]);
+                if(spike!=null){display.put("notificationType","SPIKE");display.put("spikeCount",String.valueOf(spike.count));display.put("spikeWindowSeconds",String.valueOf(spike.windowSeconds));display.put("spikeAt",String.valueOf(spike.at));}
             }
             return display;
         });

@@ -38,7 +38,7 @@ public class IncidentNotificationPublisher {
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(LlErrorLog error,String project,LlAiAnalysis analysis,Instant now,String analysisStatus) {
         String key = "analysis:" + error.getId();
-        String title = NotificationText.title(project,error.getEnvironment(),analysis==null?null:analysis.getSeverity(),analysisStatus);
+        String title = NotificationText.title(project,error.getEnvironment(),analysis==null?null:analysis.getSeverity(),analysisStatus,error.getIdPreviousLog()!=null);
         String author = safe(error.getNameCodeAuthor()).replaceAll("\\s+", " ").trim();
         if(author.codePointCount(0,author.length())>80)author=author.substring(0,author.offsetByCodePoints(0,79))+"…";
         String preview = (author.isEmpty()?"Chưa xác định Dev":"Dev: "+author)+" · Nhấn để xem chi tiết";
@@ -79,6 +79,43 @@ public class IncidentNotificationPublisher {
             }
         } while (recipients.hasNext());
         log.info("NOTIFICATIONS_PREPARED logId={} analyzed={} created={} updated={}", error.getId(), analysis != null, created, updated);
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void spike(Long logId,String project,long count,int windowSeconds,Instant now){
+        java.util.List<Object[]> metadata=em.createQuery("select e.environment,e.nameCodeAuthor,e.idPreviousLog,a.severity,j.status from LlErrorLog e left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id where e.id=:id",Object[].class).setParameter("id",logId).setMaxResults(1).getResultList();
+        if(metadata.isEmpty())throw new IllegalStateException("SPIKE_INCIDENT_MISSING");Object[] row=metadata.get(0);
+        String key=com.loglens.util.SpikeAlertKey.of(logId,now.toEpochMilli(),count,windowSeconds);
+        String title="Tăng đột biến · "+NotificationText.title(project,safe((String)row[0]),(String)row[3],(String)row[4],row[2]!=null);
+        String period=windowSeconds%60==0?windowSeconds/60+" phút":windowSeconds+" giây";
+        String author=safe((String)row[1]).replaceAll("\\s+"," ").trim();if(author.length()>80)author=author.substring(0,79)+"…";
+        String content=count+" lượt trong "+period+" · "+(author.isEmpty()?"Chưa xác định Dev":"Dev: "+author)+" · Nhấn để xem chi tiết";
+        int page=0,created=0;Page<LlDeveloper> recipients;
+        do{
+            recipients=developers.findByStatusOrderByIdAsc(1,PageRequest.of(page++,200));
+            for(LlDeveloper recipient:recipients){
+                Optional<LlDeveloper> active=developers.lockById(recipient.getId());if(!active.isPresent()||!Integer.valueOf(1).equals(active.get().getStatus()))continue;
+                if(notifications.existsByIdDeveloperAndKeyDedupe(recipient.getId(),key))continue;
+                LlNotification notice=new LlNotification();notice.setIdDeveloper(recipient.getId());notice.setIdLog(logId);notice.setKeyDedupe(key);notice.setTitle(title);notice.setContent(content);notice.setCreatedDate(now);notice.setStatusPush("PENDING");notice.setCountPush(0);notice.setNextPushDate(now);notifications.save(notice);created++;
+            }
+        }while(recipients.hasNext());
+        log.info("SPIKE_NOTIFICATIONS_PREPARED logId={} count={} recipients={}",logId,count,created);
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void reminder(Long logId,String reason,Instant since,Instant now){
+        java.util.List<Object[]> metadata=em.createQuery("select p.codeProject,e.environment,e.idPreviousLog,a.severity,j.status,d.nameDeveloper from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id left join LlDeveloper d on d.id=e.idAssignedDeveloper where e.id=:id",Object[].class).setParameter("id",logId).setMaxResults(1).getResultList();
+        if(metadata.isEmpty())throw new IllegalStateException("REMINDER_INCIDENT_MISSING");Object[] row=metadata.get(0);
+        String key=com.loglens.util.ReminderKey.of(logId,now.toEpochMilli(),reason,since.toEpochMilli());
+        String title=("UNCLAIMED".equals(reason)?"Nhắc nhận xử lý · ":"Nhắc hoàn thành · ")+NotificationText.title((String)row[0],(String)row[1],(String)row[3],(String)row[4],row[2]!=null);
+        long minutes=Math.max(1,(now.getEpochSecond()-since.getEpochSecond())/60);String age=minutes>=60?minutes/60+" giờ "+minutes%60+" phút":minutes+" phút";
+        String owner=safe((String)row[5]).replaceAll("\\s+"," ").trim();if(owner.length()>80)owner=owner.substring(0,79)+"…";
+        String content="UNCLAIMED".equals(reason)?"Lỗi nghiêm trọng chưa ai tiếp nhận sau "+age:"Đang xử lý "+age+" · "+(owner.isEmpty()?"Chưa xác định Dev tiếp nhận":"Dev tiếp nhận: "+owner);
+        content+=" · Nhấn để xem chi tiết";int page=0,created=0;Page<LlDeveloper> recipients;
+        do{recipients=developers.findByStatusOrderByIdAsc(1,PageRequest.of(page++,200));for(LlDeveloper recipient:recipients){
+            Optional<LlDeveloper> active=developers.lockById(recipient.getId());if(!active.isPresent()||!Integer.valueOf(1).equals(active.get().getStatus())||notifications.existsByIdDeveloperAndKeyDedupe(recipient.getId(),key))continue;
+            LlNotification notice=new LlNotification();notice.setIdDeveloper(recipient.getId());notice.setIdLog(logId);notice.setKeyDedupe(key);notice.setTitle(title);notice.setContent(content);notice.setCreatedDate(now);notice.setStatusPush("PENDING");notice.setCountPush(0);notice.setNextPushDate(now);notifications.save(notice);created++;
+        }}while(recipients.hasNext());log.info("REMINDER_NOTIFICATIONS_PREPARED logId={} reason={} recipients={}",logId,reason,created);
     }
 
     private String safe(String value) {

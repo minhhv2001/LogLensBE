@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Log4j2
 public class IncidentWriteService {
     private final LlErrorLogRepository errors;
+    @javax.persistence.PersistenceContext private javax.persistence.EntityManager em;
 
     public IncidentWriteService(LlErrorLogRepository errors) {
         this.errors = errors;
@@ -28,6 +29,7 @@ public class IncidentWriteService {
         log.info("CHANGE_INCIDENT_STATUS logId={} developerId={}", id, session.developer.getId());
         LlErrorLog error = locked(id);
         int next = parse(requested), current = error.getStatus();
+        Instant changedAt=Instant.now();
         boolean assigned = session.developer.getId().equals(error.getIdAssignedDeveloper());
         boolean admin = "ADMIN".equals(session.developer.getUserRole());
         if (next == LlErrorLog.STATUS_IN_PROGRESS) {
@@ -45,7 +47,7 @@ public class IncidentWriteService {
             if (current != LlErrorLog.STATUS_IN_PROGRESS)
                 throw conflict("Cần tiếp nhận sự cố trước khi đánh dấu hoàn thành");
             error.setStatus(next);
-            error.setResolvedDate(Instant.now());
+            error.setResolvedDate(changedAt);
         } else {
             if (current == LlErrorLog.STATUS_NEW) return;
             if (!assigned && !admin) throw forbidden();
@@ -53,7 +55,9 @@ public class IncidentWriteService {
             error.setIdAssignedDeveloper(null);
             error.setResolvedDate(null);
         }
+        error.setStatusChangedDate(changedAt);error.setReminderDate(null);
         errors.saveAndFlush(error);
+        em.createQuery("update LlNotification n set n.statusPush='SKIPPED',n.errorPush='INCIDENT_STATUS_CHANGED',n.modifiedDate=:now where n.idLog=:log and n.statusPush='PENDING' and n.keyDedupe like 'reminder:%'").setParameter("now",changedAt).setParameter("log",id).executeUpdate();
     }
 
     @Transactional

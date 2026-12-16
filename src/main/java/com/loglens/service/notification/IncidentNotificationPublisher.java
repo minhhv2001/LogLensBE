@@ -1,6 +1,8 @@
 package com.loglens.service.notification;
 
 import com.loglens.helper.NotificationText;
+import com.loglens.helper.QueueWorkAvailable;
+import org.springframework.context.ApplicationEventPublisher;
 import com.loglens.oracle.dao.NotificationDao;
 import com.loglens.oracle.entity.LlAiAnalysis;
 import com.loglens.oracle.entity.LlAnalysisJob;
@@ -31,12 +33,14 @@ public class IncidentNotificationPublisher {
     private final LlDeveloperRepository developers;
     private final LlNotificationRepository notifications;
     private final NotificationDao dao;
+    private final ApplicationEventPublisher events;
 
     public IncidentNotificationPublisher(LlDeveloperRepository developers, LlNotificationRepository notifications,
-            NotificationDao dao) {
+            NotificationDao dao, ApplicationEventPublisher events) {
         this.developers = developers;
         this.notifications = notifications;
         this.dao = dao;
+        this.events = events;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -91,6 +95,9 @@ public class IncidentNotificationPublisher {
                 created++;
             }
         } while (recipients.hasNext());
+        events.publishEvent(new QueueWorkAvailable(QueueWorkAvailable.Queue.PUSH));
+        if (analysis == null && LlAnalysisJob.PENDING.equals(analysisStatus))
+            events.publishEvent(new QueueWorkAvailable(QueueWorkAvailable.Queue.ANALYSIS));
         log.info("NOTIFICATIONS_PREPARED logId={} analyzed={} created={} updated={}", error.getId(), analysis != null,
                 created, updated);
     }
@@ -132,6 +139,7 @@ public class IncidentNotificationPublisher {
                 created++;
             }
         } while (recipients.hasNext());
+        if (created > 0) events.publishEvent(new QueueWorkAvailable(QueueWorkAvailable.Queue.PUSH));
         log.info("SPIKE_NOTIFICATIONS_PREPARED logId={} count={} recipients={}", logId, count, created);
     }
 
@@ -174,6 +182,7 @@ public class IncidentNotificationPublisher {
                 created++;
             }
         } while (recipients.hasNext());
+        if (created > 0) events.publishEvent(new QueueWorkAvailable(QueueWorkAvailable.Queue.PUSH));
         log.info("REMINDER_NOTIFICATIONS_PREPARED logId={} reason={} recipients={}", logId, reason, created);
     }
 

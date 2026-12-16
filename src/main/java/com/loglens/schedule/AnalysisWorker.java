@@ -3,6 +3,9 @@ package com.loglens.schedule;
 import com.loglens.client.ai.LogAnalysisClient;
 import com.loglens.client.model.AnalysisResult;
 import com.loglens.client.model.ProcessingFailure;
+import com.loglens.helper.AdaptivePoll;
+import com.loglens.helper.QueueWorkAvailable;
+import org.springframework.transaction.event.TransactionalEventListener;
 import com.loglens.service.analysis.AnalysisQueueService;
 import com.loglens.service.analysis.model.object.AnalysisClaim;
 import lombok.extern.log4j.Log4j2;
@@ -20,6 +23,8 @@ public class AnalysisWorker {
     private final LogAnalysisClient client;
     private final AnalysisQueueService queue;
     private final AtomicBoolean running = new AtomicBoolean();
+    private final AdaptivePoll poll = new AdaptivePoll();
+
     private volatile long cooldownUntil;
     @Value("${loglens.analysis.max-requests-per-minute:3}")
     private int maxPerMinute = 3;
@@ -35,6 +40,11 @@ public class AnalysisWorker {
     public AnalysisWorker(LogAnalysisClient client, AnalysisQueueService queue) {
         this.client = client;
         this.queue = queue;
+    }
+
+    @TransactionalEventListener
+    public void wake(QueueWorkAvailable event) {
+        if (event.getQueue() == QueueWorkAvailable.Queue.ANALYSIS) poll.wake();
     }
 
     private boolean budgetAvailable() {
@@ -57,9 +67,9 @@ public class AnalysisWorker {
         return false;
     }
 
-    @Scheduled(fixedDelayString = "${loglens.analysis.poll-delay-ms:15000}")
+    @Scheduled(fixedDelayString = "${loglens.analysis.poll-delay-ms:1000}")
     public void processNext() {
-        if ((cooldownUntil != 0 && cooldownUntil - System.nanoTime() > 0) || !client.isReady() ||
+        if (!poll.ready() || (cooldownUntil != 0 && cooldownUntil - System.nanoTime() > 0) || !client.isReady() ||
                 !running.compareAndSet(false, true))
             return;
         AnalysisClaim claim = null;
@@ -67,7 +77,12 @@ public class AnalysisWorker {
         try {
             if (!budgetAvailable()) return;
             Optional<AnalysisClaim> next = queue.claimNext();
-            if (!next.isPresent()) return;
+            log.info("QUEUE_SCAN AI result={}", next.isPresent() ? "WORK" : "EMPTY");
+            if (!next.isPresent()) {
+                poll.idle(15000, 60000);
+                return;
+            }
+            poll.busy();
             claim = next.get();
             log.info("ANALYSIS_START jobId={} cachedResult={}", claim.jobId, claim.resultExists);
             if (!claim.resultExists) {
@@ -96,9 +111,14 @@ public class AnalysisWorker {
                 try {
                     if (!queue.fail(claim, provider)) log.warn("ANALYSIS_FAILURE_LEASE_EXPIRED jobId={}", claim.jobId);
                 } catch (RuntimeException storage) {
-                    log.error("ANALYSIS_FAILURE_SAVE_UNAVAILABLE jobId={}", claim.jobId, storage);
+                    long delay = poll.failed();
+                    if (poll.logFailure()) log.error("ANALYSIS_FAILURE_SAVE_UNAVAILABLE jobId={} retrySeconds={}",
+                            claim.jobId, delay, storage);
                 }
-            } else log.error("ANALYSIS_QUEUE_UNAVAILABLE", failure);
+            } else {
+                long delay = poll.failed();
+                if (poll.logFailure()) log.error("ANALYSIS_QUEUE_UNAVAILABLE retrySeconds={}", delay, failure);
+            }
         } finally {
             running.set(false);
         }

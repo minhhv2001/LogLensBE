@@ -22,7 +22,10 @@ public class IncidentReadDao {
     private static final String JOINS = " from LlErrorLog e left join LlAiAnalysis a on a.idLog=e.id left join LlProject p on p.id=e.idProject left join LlDeveloper d on d.id=e.idAssignedDeveloper left join LlAnalysisJob j on j.idLog=e.id";
 
     private static final String PREVIEW =
-            "select e.id,e.environment,e.nameFunction,e.nameCodeAuthor,e.sourceCodeAuthor,e.hostSource,e.versionRelease,"
+            "select e.id,e.environment,e.nameFunction,e.nameCodeAuthor,"
+                    + "case when e.sourceCodeAuthor='GIT' and e.idCodeAuthor is null then 'GIT_EMAIL' "
+                    + "when e.sourceCodeAuthor='GIT' then 'GIT_MAPPED' else e.sourceCodeAuthor end,"
+                    + "e.hostSource,e.versionRelease,"
                     +
                     "e.occurredDate,e.receivedDate,e.createdDate,e.modifiedDate,e.modifiedEpochMs,e.typeException,e.status,e.isSimulated,p.codeProject,d.nameDeveloper,"
                     +

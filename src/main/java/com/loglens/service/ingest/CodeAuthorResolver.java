@@ -57,8 +57,6 @@ public class CodeAuthorResolver {
         if (match != null) {
             error.setIdCodeAuthor((Long) match[0]);
             error.setNameCodeAuthor((String) match[1]);
-            error.setSourceCodeAuthor("GIT_EMAIL".equals(error.getSourceCodeAuthor())
-                    ? "GIT_MAPPED" : "EMAIL_MAPPED");
         }
     }
 }

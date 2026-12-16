@@ -241,7 +241,9 @@ public class IncidentReadServiceImpl implements IncidentReadService {
         String project = (String) row[2];
         String assignee = (String) row[3];
         ObjectNode result = base(e.getId(), e.getEnvironment(), e.getNameFunction(), e.getNameCodeAuthor(),
-                e.getSourceCodeAuthor(), e.getHostSource(), e.getVersionRelease(),
+                "GIT".equals(e.getSourceCodeAuthor())
+                        ? (e.getIdCodeAuthor() == null ? "GIT_EMAIL" : "GIT_MAPPED") : e.getSourceCodeAuthor(),
+                e.getHostSource(), e.getVersionRelease(),
                 e.getOccurredDate(), e.getReceivedDate(), e.getCreatedDate(), e.getModifiedDate(),
                 e.getModifiedEpochMs(), e.getStatus(), e.getIsSimulated(), project, assignee);
         occurrences(result, e.getOccurrenceCount(), e.getOccurredDate(), e.getReceivedDate(), e.getLastOccurredDate(),

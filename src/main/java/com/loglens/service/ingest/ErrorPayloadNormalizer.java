@@ -97,7 +97,7 @@ public class ErrorPayloadNormalizer {
             context.put("codeAuthorEmail", authorEmail);
             log.setNameCodeAuthor(authorEmail);
             log.setSourceCodeAuthor("GIT_BLAME".equals(context.path("authorSource").asText())
-                    ? "GIT_EMAIL" : "PRODUCER_EMAIL");
+                    ? "GIT" : "PRODUCER");
         } else if (context != null) {
             context.remove("codeAuthorEmail");
         }

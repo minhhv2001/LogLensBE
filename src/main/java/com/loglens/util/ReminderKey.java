@@ -23,6 +23,12 @@ public final class ReminderKey {
         return "reminder:" + id + ":" + at + ":" + reason + ":" + since;
     }
 
+    public static String stagePattern(long id, String reason, long since) {
+        if (id <= 0 || since <= 0 || !("UNCLAIMED".equals(reason) || "IN_PROGRESS".equals(reason)))
+            throw new IllegalArgumentException("Invalid reminder stage");
+        return "reminder:" + id + ":%:" + reason + ":" + since;
+    }
+
     public static Info parse(String key) {
         if (key == null || !key.startsWith("reminder:")) return null;
         try {

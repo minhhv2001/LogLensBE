@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Claims one overdue stage and publishes in the same transaction; safe across backend instances.
+ * Reminds once per status stage; status changes clear reminderDate. Safe across backend instances.
  */
 @Service("incidentReminderService")
 @Log4j2
@@ -27,8 +27,6 @@ public class IncidentReminderServiceImpl implements IncidentReminderService {
     private long unclaimedSeconds = 900;
     @Value("${loglens.reminder.processing-seconds:14400}")
     private long processingSeconds = 14400;
-    @Value("${loglens.reminder.repeat-seconds:3600}")
-    private long repeatSeconds = 3600;
 
     public IncidentReminderServiceImpl(IncidentReminderDao dao, IncidentNotificationPublisher publisher,
             PlatformTransactionManager manager) {
@@ -43,14 +41,14 @@ public class IncidentReminderServiceImpl implements IncidentReminderService {
         return Boolean.TRUE.equals(tx.execute(status -> {
             Instant now = ProcessingTime.now(), unclaimed = now.minusSeconds(
                     Math.max(60, unclaimedSeconds)), processing = now.minusSeconds(
-                    Math.max(60, processingSeconds)), repeat = now.minusSeconds(Math.max(60, repeatSeconds));
-            List<Object[]> candidates = dao.findDue(repeat, unclaimed, processing);
+                    Math.max(60, processingSeconds));
+            List<Object[]> candidates = dao.findDue(unclaimed, processing);
             if (candidates.isEmpty()) return false;
             Object[] candidate = candidates.get(0);
             Long id = (Long) candidate[0];
             int phase = ((Number) candidate[1]).intValue();
             Instant since = (Instant) candidate[2];
-            int claimed = dao.claim(now, id, phase, repeat, unclaimed, processing);
+            int claimed = dao.claim(now, id, phase, unclaimed, processing);
             if (claimed == 1) {
                 String reason = phase == 1 ? "UNCLAIMED" : "IN_PROGRESS";
                 publisher.reminder(id, reason, since, now);

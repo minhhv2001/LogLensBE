@@ -167,7 +167,7 @@ public class IncidentNotificationPublisher {
             for (LlDeveloper recipient : recipients) {
                 Optional<LlDeveloper> active = developers.lockById(recipient.getId());
                 if (!active.isPresent() || !Integer.valueOf(1).equals(active.get().getStatus()) ||
-                        notifications.existsByIdDeveloperAndKeyDedupe(recipient.getId(), key)) continue;
+                        dao.reminderStageExists(recipient.getId(), logId, reason, since.toEpochMilli())) continue;
                 LlNotification notice = new LlNotification();
                 notice.setIdDeveloper(recipient.getId());
                 notice.setIdLog(logId);

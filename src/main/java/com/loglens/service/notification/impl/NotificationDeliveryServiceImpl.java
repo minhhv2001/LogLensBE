@@ -95,6 +95,9 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
                 if (row[6] != null) display.put("previousIncidentId", String.valueOf(row[6]));
                 ReminderKey.Info reminder = ReminderKey.parse((String) row[7]);
                 if (reminder != null) {
+                    if (row[12] != null) throw new ProcessingFailure("REMINDER_ALREADY_READ", 0, true);
+                    if (dao.hasNewerReminder(delivery.id, reminder))
+                        throw new ProcessingFailure("REMINDER_SUPERSEDED", 0, true);
                     int phase = ((Number) row[8]).intValue();
                     Instant since = (Instant) row[9];
                     boolean unclaimed = "UNCLAIMED".equals(reminder.reason);
@@ -137,7 +140,10 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
 
     @Override
     public boolean failed(PushDelivery delivery, ProcessingFailure error) {
-        if ("FCM_DEVICE_UNREGISTERED".equals(error.getMessage()))
+        if ("FCM_DEVICE_UNREGISTERED".equals(error.getMessage()) ||
+                "REMINDER_ALREADY_READ".equals(error.getMessage()) ||
+                "REMINDER_SUPERSEDED".equals(error.getMessage()) ||
+                "REMINDER_NO_LONGER_DUE".equals(error.getMessage()))
             return finish(delivery, "SKIPPED", null, error.getMessage(), 0);
         boolean dead = error.isPermanent() || delivery.attempt >= properties.getPush().getMaxAttempts();
         long delay = Math.min(3600L, (long) properties.getPush().getRetryDelaySeconds() *

@@ -3,6 +3,7 @@ package com.loglens.oracle.dao;
 import com.loglens.oracle.entity.LlDeveloper;
 import com.loglens.oracle.entity.LlNotification;
 import com.loglens.service.notification.model.object.PushDelivery;
+import com.loglens.util.ReminderKey;
 import org.springframework.stereotype.Repository;
 
 import javax.persistence.EntityManager;
@@ -83,7 +84,7 @@ public class NotificationDao {
 
     public List<Object[]> findDeliveryPreview(PushDelivery delivery) {
         return em.createQuery(
-                        "select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor),a.severity,j.status,n.title,e.idPreviousLog,n.keyDedupe,e.status,coalesce(e.statusChangedDate,e.receivedDate,e.createdDate),assignee.nameDeveloper,e.idAssignedDeveloper from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id join LlNotification n on n.idLog=e.id left join LlDeveloper assignee on assignee.id=e.idAssignedDeveloper where e.id=:id and n.id=:notice",
+                        "select p.codeProject,e.environment,coalesce(author.nameDeveloper,e.nameCodeAuthor),a.severity,j.status,n.title,e.idPreviousLog,n.keyDedupe,e.status,coalesce(e.statusChangedDate,e.receivedDate,e.createdDate),assignee.nameDeveloper,e.idAssignedDeveloper,n.readDate from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlDeveloper author on author.id=e.idCodeAuthor left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id join LlNotification n on n.idLog=e.id left join LlDeveloper assignee on assignee.id=e.idAssignedDeveloper where e.id=:id and n.id=:notice",
                         Object[].class)
                 .setParameter("id", delivery.logId).setParameter("notice", delivery.id).setMaxResults(1)
                 .getResultList();
@@ -106,6 +107,24 @@ public class NotificationDao {
         return em.createQuery(
                 "select p.codeProject,e.environment,e.idPreviousLog,a.severity,j.status,d.nameDeveloper from LlErrorLog e left join LlProject p on p.id=e.idProject left join LlAiAnalysis a on a.idLog=e.id left join LlAnalysisJob j on j.idLog=e.id left join LlDeveloper d on d.id=e.idAssignedDeveloper where e.id=:id",
                 Object[].class).setParameter("id", logId).setMaxResults(1).getResultList();
+    }
+
+    public boolean reminderStageExists(Long developerId, Long logId, String reason, long since) {
+        return !em.createQuery(
+                        "select n.id from LlNotification n where n.idDeveloper=:developer and n.idLog=:log and n.keyDedupe like :stage",
+                        Long.class)
+                .setParameter("developer", developerId).setParameter("log", logId)
+                .setParameter("stage", ReminderKey.stagePattern(logId, reason, since))
+                .setMaxResults(1).getResultList().isEmpty();
+    }
+
+    public boolean hasNewerReminder(Long notificationId, ReminderKey.Info reminder) {
+        return !em.createQuery(
+                        "select newer.id from LlNotification older, LlNotification newer where older.id=:notice and newer.idDeveloper=older.idDeveloper and newer.idLog=older.idLog and newer.id>older.id and newer.keyDedupe like :stage",
+                        Long.class)
+                .setParameter("notice", notificationId)
+                .setParameter("stage", ReminderKey.stagePattern(reminder.logId, reminder.reason, reminder.since))
+                .setMaxResults(1).getResultList().isEmpty();
     }
 
     public int skipPendingReminders(Long id, Instant changedAt) {

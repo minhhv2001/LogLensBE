@@ -66,10 +66,16 @@ public class NotificationWorker {
             if (delivery != null && !provider.isPermanent())
                 poll.retryAfter(Math.max(30, provider.getRetryAfterSeconds()));
             if (delivery != null) {
-                log.warn(
-                        "PUSH_FAILED notificationId={} attempt={} code={} permanent={} retryAfterSeconds={} durationMs={}",
-                        delivery.id, delivery.attempt, provider.getMessage(), provider.isPermanent(),
-                        provider.getRetryAfterSeconds(), (System.nanoTime() - started) / 1000000, failure);
+                if ("REMINDER_ALREADY_READ".equals(provider.getMessage()) ||
+                        "REMINDER_SUPERSEDED".equals(provider.getMessage()) ||
+                        "REMINDER_NO_LONGER_DUE".equals(provider.getMessage())) {
+                    log.info("PUSH_SKIPPED notificationId={} reason={}", delivery.id, provider.getMessage());
+                } else {
+                    log.warn(
+                            "PUSH_FAILED notificationId={} attempt={} code={} permanent={} retryAfterSeconds={} durationMs={}",
+                            delivery.id, delivery.attempt, provider.getMessage(), provider.isPermanent(),
+                            provider.getRetryAfterSeconds(), (System.nanoTime() - started) / 1000000, failure);
+                }
                 try {
                     if (!deliveries.failed(delivery, provider))
                         log.warn("PUSH_FAILURE_LEASE_EXPIRED notificationId={}", delivery.id);

@@ -38,6 +38,8 @@ Giới hạn ingest mặc định20req/s/dự án,burst40 theo tiến trình; qu
 
 ## Log, AI và thông báo
 
+Nhắc lỗi tối đa một lần trong mỗi giai đoạn trạng thái: CRITICAL chưa nhận sau 15 phút, hoặc đang xử lý sau 4 giờ (các ngưỡng có thể cấu hình). Không nhắc lặp mỗi giờ. Chuyển trạng thái sẽ bắt đầu giai đoạn mới; lỗi hoàn thành không được nhắc. Giữ nguyên hộp thư cũ; khi gửi push, bỏ qua lời nhắc đã đọc, hết hiệu lực hoặc bị lời nhắc mới hơn trong cùng giai đoạn thay thế. Không cần đổi schema hay dọn dữ liệu để áp dụng.
+
 Ngay transaction nhận log mới tạo LL_ERROR_LOG,LL_ANALYSIS_JOB PENDING và một LL_NOTIFICATION cho từng Dev hoạt động. Lặp chỉ tăng đếm, không tạo job/noti mới. AI chạyHTTP ngoài transaction; thành công lưu LL_AI_ANALYSIS và cập nhật nội dung cùng noti; không resetREAD_DATE và không spam push mới. AI tắt/thiếukey/quota/lỗi:log và noti vẫn hiển thị;severityUNKNOWN,hasAiAnalysis=false. Hết lượt retry là DEAD, vẫn GETchi tiết/nhậnxửlý/ghi chú bình thường. Không dùng RULES giảAI.
 
 Gemini config loglens.analysis.enabled/api-key/model/base-url trong example; khóa ở server. Chỉ gửi stack đãche/môi trường/chức năng, không gắn usernameDB/contextnghiệpvụ vào prompt. Chẩn đoán cần Dev xác minh. FCM tùy chọn cần serviceaccount ngoàiGit và Firebase Android tương ứng. Mỗi Dev hiện1bindingFCM theo schema; polling dùng được khi chưa có FCM. POST/devices đăng ký đúnginstallationJWT,DELETE/devices/{id} gỡ binding. Logout gỡ token của thiết bị đăng xuất. Payloadpush có incidentId/eventId/type/recipientId và metadata ngắn project/environment/codeAuthor; không chứa stack hoặc credential.

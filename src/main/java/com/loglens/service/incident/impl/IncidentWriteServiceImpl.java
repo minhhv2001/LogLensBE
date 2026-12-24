@@ -59,7 +59,6 @@ public class IncidentWriteServiceImpl implements IncidentWriteService {
             error.setResolvedDate(null);
         }
         error.setStatusChangedDate(changedAt);
-        error.setReminderDate(null);
         errors.saveAndFlush(error);
         dao.skipPendingReminders(id, changedAt);
     }

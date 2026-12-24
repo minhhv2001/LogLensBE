@@ -38,7 +38,7 @@ Giới hạn ingest mặc định20req/s/dự án,burst40 theo tiến trình; qu
 
 ## Log, AI và thông báo
 
-Nhắc lỗi tối đa một lần trong mỗi giai đoạn trạng thái: CRITICAL chưa nhận sau 15 phút, hoặc đang xử lý sau 4 giờ (các ngưỡng có thể cấu hình). Không nhắc lặp mỗi giờ. Chuyển trạng thái sẽ bắt đầu giai đoạn mới; lỗi hoàn thành không được nhắc. Giữ nguyên hộp thư cũ; khi gửi push, bỏ qua lời nhắc đã đọc, hết hiệu lực hoặc bị lời nhắc mới hơn trong cùng giai đoạn thay thế. Không cần đổi schema hay dọn dữ liệu để áp dụng.
+Chỉ nhắc lỗi CRITICAL, tối đa một lần cho mỗi sự cố: chưa nhận sau 15 phút, hoặc đang xử lý sau 4 giờ nếu chưa từng nhắc (các ngưỡng có thể cấu hình). Chuyển trạng thái không đặt lại lượt nhắc; lỗi hoàn thành không được nhắc. Giữ nguyên hộp thư cũ; khi gửi push, bỏ qua lời nhắc đã đọc, hết hiệu lực, không còn CRITICAL hoặc đã có lời nhắc trước đó cho cùng Dev và sự cố. Không cần đổi schema hay dọn dữ liệu để áp dụng.
 
 Ngay transaction nhận log mới tạo LL_ERROR_LOG,LL_ANALYSIS_JOB PENDING và một LL_NOTIFICATION cho từng Dev hoạt động. Lặp chỉ tăng đếm, không tạo job/noti mới. AI chạyHTTP ngoài transaction; thành công lưu LL_AI_ANALYSIS và cập nhật nội dung cùng noti; không resetREAD_DATE và không spam push mới. AI tắt/thiếukey/quota/lỗi:log và noti vẫn hiển thị;severityUNKNOWN,hasAiAnalysis=false. Hết lượt retry là DEAD, vẫn GETchi tiết/nhậnxửlý/ghi chú bình thường. Không dùng RULES giảAI.
 

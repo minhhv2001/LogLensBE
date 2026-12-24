@@ -96,13 +96,13 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
                 ReminderKey.Info reminder = ReminderKey.parse((String) row[7]);
                 if (reminder != null) {
                     if (row[12] != null) throw new ProcessingFailure("REMINDER_ALREADY_READ", 0, true);
-                    if (dao.hasNewerReminder(delivery.id, reminder))
-                        throw new ProcessingFailure("REMINDER_SUPERSEDED", 0, true);
+                    if (dao.hasEarlierReminder(delivery.id))
+                        throw new ProcessingFailure("REMINDER_DUPLICATE", 0, true);
                     int phase = ((Number) row[8]).intValue();
                     Instant since = (Instant) row[9];
                     boolean unclaimed = "UNCLAIMED".equals(reminder.reason);
-                    if (phase != (unclaimed ? 1 : 2) || since == null || since.toEpochMilli() != reminder.since ||
-                            unclaimed && (row[11] != null || !"CRITICAL".equals(row[3])))
+                    if (!"CRITICAL".equals(row[3]) || phase != (unclaimed ? 1 : 2) || since == null ||
+                            since.toEpochMilli() != reminder.since || unclaimed && row[11] != null)
                         throw new ProcessingFailure("REMINDER_NO_LONGER_DUE", 0, true);
                     display.put("notificationType", "REMINDER");
                     display.put("reminderReason", reminder.reason);
@@ -142,7 +142,7 @@ public class NotificationDeliveryServiceImpl implements NotificationDeliveryServ
     public boolean failed(PushDelivery delivery, ProcessingFailure error) {
         if ("FCM_DEVICE_UNREGISTERED".equals(error.getMessage()) ||
                 "REMINDER_ALREADY_READ".equals(error.getMessage()) ||
-                "REMINDER_SUPERSEDED".equals(error.getMessage()) ||
+                "REMINDER_DUPLICATE".equals(error.getMessage()) ||
                 "REMINDER_NO_LONGER_DUE".equals(error.getMessage()))
             return finish(delivery, "SKIPPED", null, error.getMessage(), 0);
         boolean dead = error.isPermanent() || delivery.attempt >= properties.getPush().getMaxAttempts();

@@ -133,8 +133,8 @@ public class NotificationInboxServiceImpl implements NotificationInboxService {
                 Instant since = (Instant) row[15];
                 boolean unclaimed = "UNCLAIMED".equals(reminder.reason);
                 reminderActive =
-                        phase == (unclaimed ? 1 : 2) && since != null && since.toEpochMilli() == reminder.since &&
-                                (!unclaimed || row[16] == null && "CRITICAL".equals(row[8]));
+                        "CRITICAL".equals(row[8]) && phase == (unclaimed ? 1 : 2) && since != null &&
+                                since.toEpochMilli() == reminder.since && (!unclaimed || row[16] == null);
             }
             ObjectNode item = items.addObject();
             item.put("id", String.valueOf(row[0]));

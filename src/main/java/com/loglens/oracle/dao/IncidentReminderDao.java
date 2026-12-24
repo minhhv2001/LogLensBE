@@ -20,9 +20,12 @@ public class IncidentReminderDao {
     private static final String SINCE = "coalesce(e.statusChangedDate,e.receivedDate,e.createdDate)";
 
     private static final String DUE =
-            "e.isSimulated=0 and e.reminderDate is null and ((e.status=1 and e.idAssignedDeveloper is null and " +
+            "e.isSimulated=0 and e.reminderDate is null and " +
+                    "exists (select a.id from LlAiAnalysis a where a.idLog=e.id and a.severity='CRITICAL') and " +
+                    "not exists (select n.id from LlNotification n where n.idLog=e.id and n.keyDedupe like 'reminder:%') and " +
+                    "((e.status=1 and e.idAssignedDeveloper is null and " +
                     SINCE +
-                    "<=:unclaimedBefore and exists (select a.id from LlAiAnalysis a where a.idLog=e.id and a.severity='CRITICAL')) or (e.status=2 and " +
+                    "<=:unclaimedBefore) or (e.status=2 and " +
                     SINCE + "<=:processingBefore))";
 
     public List<Object[]> findDue(Instant unclaimed, Instant processing) {

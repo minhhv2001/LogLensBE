@@ -148,6 +148,7 @@ public class IncidentNotificationPublisher {
         List<Object[]> metadata = dao.findReminderMetadata(logId);
         if (metadata.isEmpty()) throw new IllegalStateException("REMINDER_INCIDENT_MISSING");
         Object[] row = metadata.get(0);
+        if (!"CRITICAL".equals(row[3])) return;
         String key = ReminderKey.of(logId, now.toEpochMilli(), reason, since.toEpochMilli());
         String title = ("UNCLAIMED".equals(reason) ? "Nhắc nhận xử lý · " : "Nhắc hoàn thành · ") +
                 NotificationText.title((String) row[0], (String) row[1], (String) row[3], (String) row[4],
@@ -167,7 +168,7 @@ public class IncidentNotificationPublisher {
             for (LlDeveloper recipient : recipients) {
                 Optional<LlDeveloper> active = developers.lockById(recipient.getId());
                 if (!active.isPresent() || !Integer.valueOf(1).equals(active.get().getStatus()) ||
-                        dao.reminderStageExists(recipient.getId(), logId, reason, since.toEpochMilli())) continue;
+                        dao.reminderExists(recipient.getId(), logId)) continue;
                 LlNotification notice = new LlNotification();
                 notice.setIdDeveloper(recipient.getId());
                 notice.setIdLog(logId);

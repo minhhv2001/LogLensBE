@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Reminds once per status stage; status changes clear reminderDate. Safe across backend instances.
+ * Reminds CRITICAL incidents at most once; status changes preserve reminderDate. Safe across backend instances.
  */
 @Service("incidentReminderService")
 @Log4j2
